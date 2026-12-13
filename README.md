@@ -72,6 +72,7 @@ Every table and column in both company databases has a description, stored as a 
 | `npm run setup`          | Sets up the project, as described above                                                                                          |
 | `npm run migrate up`     | Applies pending migrations to the `mcp` database. `down` undoes the last one, and `create <name>` creates a new SQL migration    |
 | `npm run command <name>` | Runs a console command by name, such as `load-warehouse`                                                                         |
+| `npm start`              | Runs the app. The app image runs it this way by default                                                                          |
 | `npm run dev`            | Runs the app and restarts it when a file changes. Docker Compose runs the app this way                                           |
 | `npm run typecheck`      | Checks the TypeScript types                                                                                                      |
 | `npm run lint`           | Lints the code with oxlint, including type-aware rules                                                                           |
