@@ -12,7 +12,7 @@ Operational database of Adventure Works Cycles, a bicycle manufacturer that sell
 
 What it is for: live records, up to the minute. Use it for specific records (one order, one customer, one employee), current status (stock, purchase orders, who reports to whom) and for every change: it is the only database that can be written to.
 
-For totals, trends, comparisons, budgets and forecasts, use the warehouse database instead. Its sales come from this database and agree with it, but it is loaded once at setup, so orders written here later only appear in this database.
+For totals, trends, comparisons, budgets and forecasts, use the warehouse database instead. Its sales come from this database and agree with it, but it is rebuilt from this database every night at 02:00 (UTC), so changes made here since then only appear in this database.
 
 Things to know:
 - All money amounts on orders are in US dollars. currencyrateid on an order records the rate to the currency of the country it ships to; orders shipped within the United States have none.

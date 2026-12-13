@@ -4,8 +4,11 @@
 -- currency rates come from the operational database, read through
 -- postgres_fdw, so the warehouse agrees with it. Accounts, organisations,
 -- department groups, scenarios, currencies, finance, call centre and survey
--- data come from Microsoft's AdventureWorksDW files, which psql reads from its
--- working directory.
+-- data come from Microsoft's AdventureWorksDW files, which the setup saves in
+-- /warehouse-data on the database server.
+--
+-- The load-warehouse command creates the foreign server named operational,
+-- pointing at the operational database, before it runs this file.
 --
 -- Microsoft's files are on an older timeline than the operational data. The
 -- same sales orders appear in both, so their difference in order date maps
@@ -45,13 +48,7 @@
 --
 -- The fiscal year runs from July to June and is named after the year it ends.
 
-\set ON_ERROR_STOP on
-
 -- Operational database
-
-CREATE EXTENSION postgres_fdw;
-CREATE SERVER operational FOREIGN DATA WRAPPER postgres_fdw OPTIONS (dbname :'operational_database');
-CREATE USER MAPPING FOR CURRENT_USER SERVER operational OPTIONS (user :'USER');
 
 -- The operational tables use these types from the PostgreSQL port; the
 -- imported foreign tables need them to exist here too.
@@ -106,15 +103,15 @@ CREATE TABLE staging.factsurveyresponse (
 );
 CREATE TABLE staging.internetsalesdates (salesordernumber text, orderdate timestamp);
 
-\copy staging.dimcurrency FROM 'DimCurrency.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.dimaccount FROM 'DimAccount.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.dimorganization FROM 'DimOrganization.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.dimdepartmentgroup FROM 'DimDepartmentGroup.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.dimscenario FROM 'DimScenario.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.factfinance FROM 'FactFinance.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.factcallcenter FROM 'FactCallCenter.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.factsurveyresponse FROM 'FactSurveyResponse.csv' WITH (DELIMITER '|', NULL '')
-\copy staging.internetsalesdates FROM 'InternetSalesDates.csv' WITH (DELIMITER '|', NULL '')
+COPY staging.dimcurrency FROM '/warehouse-data/DimCurrency.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.dimaccount FROM '/warehouse-data/DimAccount.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.dimorganization FROM '/warehouse-data/DimOrganization.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.dimdepartmentgroup FROM '/warehouse-data/DimDepartmentGroup.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.dimscenario FROM '/warehouse-data/DimScenario.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.factfinance FROM '/warehouse-data/FactFinance.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.factcallcenter FROM '/warehouse-data/FactCallCenter.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.factsurveyresponse FROM '/warehouse-data/FactSurveyResponse.csv' WITH (DELIMITER '|', NULL '');
+COPY staging.internetsalesdates FROM '/warehouse-data/InternetSalesDates.csv' WITH (DELIMITER '|', NULL '');
 
 -- Timeline
 

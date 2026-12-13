@@ -9,6 +9,7 @@ services:
       - "${DB_FORWARD_PORT:-5433}:5432"
     volumes:
       - db-data:/var/lib/postgresql
+      - warehouse-data:/warehouse-data:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -25,6 +26,8 @@ services:
       DB_PORT: 5432
       DB_USERNAME: ${DB_USERNAME:-adventureworks}
       DB_PASSWORD: ${DB_PASSWORD:-adventureworks}
+      DB_DATABASE: ${DB_DATABASE:-adventureworks}
+      DB_WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
       DB_MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -43,11 +46,14 @@ services:
       PGUSER: ${DB_USERNAME:-adventureworks}
       PGPASSWORD: ${DB_PASSWORD:-adventureworks}
       PGDATABASE: ${DB_DATABASE:-adventureworks}
-      WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
+      WAREHOUSE_DATA_DIR: /warehouse-data
       MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
+    volumes:
+      - warehouse-data:/warehouse-data
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   db-data:
+  warehouse-data:

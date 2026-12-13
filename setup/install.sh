@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Rebuilds the AdventureWorks databases from scratch.
+# Rebuilds the AdventureWorks operational database from scratch and saves the
+# files the warehouse is loaded from.
 #
 # Operational database (PGDATABASE): downloads Microsoft's AdventureWorks OLTP
 # data and the PostgreSQL port by Lorin Thwaits
@@ -9,9 +10,9 @@
 # latest activity falls within the week before yesterday, brings the parts
 # Microsoft left on older timelines in line, and describes every table.
 #
-# Warehouse (WAREHOUSE_DATABASE): creates the star schema, fills it from the
-# operational database, and adds finance, call centre and survey data from
-# Microsoft's AdventureWorksDW files, and describes every table.
+# Warehouse files (WAREHOUSE_DATA_DIR): downloads Microsoft's AdventureWorksDW
+# files and saves the ones the warehouse uses, replacing any saved before. The
+# app's load-warehouse command reads them from the database server.
 #
 # MCP server database (MCP_DATABASE): created if it does not exist, and
 # otherwise left as it is. The server's migrations create its tables.
@@ -32,7 +33,7 @@ WAREHOUSE_DATA_URL="https://github.com/Microsoft/sql-server-samples/releases/dow
 WAREHOUSE_DATA_SHA256="73c27309d17cd30bf5351665401106abf649d9f9a9ecb0c770682f6be965aba8"
 
 : "${PGDATABASE:?PGDATABASE must name the operational database to rebuild}"
-: "${WAREHOUSE_DATABASE:?WAREHOUSE_DATABASE must name the warehouse database to rebuild}"
+: "${WAREHOUSE_DATA_DIR:?WAREHOUSE_DATA_DIR must name the folder for the warehouse files}"
 
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
@@ -84,22 +85,16 @@ unzip -q warehouse.zip \
     FactFinance.csv FactCallCenter.csv FactSurveyResponse.csv FactInternetSales.csv
 cut -d '|' -f 9,24 FactInternetSales.csv > InternetSalesDates.csv
 
-recreate_database "$WAREHOUSE_DATABASE"
-
-echo "Creating the warehouse tables"
-psql -d "$WAREHOUSE_DATABASE" -v ON_ERROR_STOP=1 -q -f "${setup_dir}/warehouse/schema.sql"
-
-echo "Loading the warehouse"
-psql -d "$WAREHOUSE_DATABASE" -v ON_ERROR_STOP=1 -q \
-    -v operational_database="$PGDATABASE" \
-    -f "${setup_dir}/warehouse/load.sql"
-
-echo "Describing the warehouse tables"
-psql -d "$WAREHOUSE_DATABASE" -v ON_ERROR_STOP=1 -q -f "${setup_dir}/warehouse/comments.sql"
+echo "Saving the warehouse files in ${WAREHOUSE_DATA_DIR}"
+find "$WAREHOUSE_DATA_DIR" -mindepth 1 -delete
+cp DimCurrency.csv DimAccount.csv DimOrganization.csv DimDepartmentGroup.csv DimScenario.csv \
+    FactFinance.csv FactCallCenter.csv FactSurveyResponse.csv InternetSalesDates.csv \
+    "$WAREHOUSE_DATA_DIR"
+chmod a+r "$WAREHOUSE_DATA_DIR"/*
 
 if [ -z "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${MCP_DATABASE}'")" ]; then
     echo "Creating the ${MCP_DATABASE} database"
     psql -d postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"${MCP_DATABASE}\""
 fi
 
-echo "AdventureWorks is installed in ${PGDATABASE} and ${WAREHOUSE_DATABASE}"
+echo "AdventureWorks is installed in ${PGDATABASE}"

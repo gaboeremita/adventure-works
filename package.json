@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "test": "node --test 'tests/unit/**/*.test.ts' 'tests/feature/**/*.test.ts'"
+    "test": "node --test 'tests/unit/**/*.test.ts' 'tests/feature/**/*.test.ts'",
+    "command": "node --env-file-if-exists=.env src/console/run.ts"
   },
   "type": "module",
   "engines": {

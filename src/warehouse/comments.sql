@@ -1,7 +1,5 @@
 -- Describes the warehouse for anyone querying it, people and agents alike.
 
-\set ON_ERROR_STOP on
-
 DO $$
 BEGIN
     EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), $guide$
@@ -9,7 +7,7 @@ Data warehouse of Adventure Works Cycles, a bicycle manufacturer that sells onli
 
 What it is for: history for analysis. Use it for totals, trends and comparisons over time: sales by period, territory, product or customer group; finance actuals against budget and forecast; quotas; call centre and survey results. It is read-only.
 
-For specific live records, current status and any change, use the operational database instead. This warehouse is loaded from it once at setup, so orders written there later do not appear here.
+For specific live records, current status and any change, use the operational database instead. This warehouse is rebuilt from it every night at 02:00 (UTC), so changes made there since then do not appear here yet.
 
 How it is laid out: a star schema. Fact tables (fact...) hold one row per event with the numbers; dimension tables (dim...) describe the keys in them. Join facts to dimensions on their ...key columns. Every fact also has its date as a timestamp column, so dimdate is only needed for fiscal periods, week numbers and month names.
 
