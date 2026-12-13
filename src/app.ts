@@ -7,7 +7,7 @@ import { createAssistantsRouter } from './assistants/assistants-routes.ts';
 import { createAssistantsService } from './assistants/assistants-service.ts';
 import { createClientsRepository } from './clients/clients-repository.ts';
 import { createClientsService } from './clients/clients-service.ts';
-import { createDatabaseRoles } from './database-roles.ts';
+import { createDatabaseRoles } from './database/database-roles.ts';
 import { authenticateClient } from './middleware/authenticate-client.ts';
 import { handleErrors } from './middleware/handle-errors.ts';
 

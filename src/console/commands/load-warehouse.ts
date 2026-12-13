@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { connect, createPool, setting } from '../../database.ts';
+import { connect, createPool, setting } from '../../database/connection.ts';
 import { applyRoleGrants } from '../../roles/role-grants.ts';
 
 const sqlDirectory = new URL('../../warehouse/', import.meta.url);

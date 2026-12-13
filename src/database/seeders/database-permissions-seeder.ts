@@ -3,7 +3,7 @@ import {
     companyDatabaseName,
     companyDatabases,
 } from '../company-databases.ts';
-import { connect } from '../database.ts';
+import { connect } from '../connection.ts';
 import { Seeder } from './seeder.ts';
 
 interface Relation {

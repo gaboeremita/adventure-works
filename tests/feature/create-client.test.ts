@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClientsRepository } from '../../src/clients/clients-repository.ts';
 import { createClientsService } from '../../src/clients/clients-service.ts';
-import { createPool, setting } from '../../src/database.ts';
+import { createPool, setting } from '../../src/database/connection.ts';
 import { hashToken } from '../../src/tokens.ts';
 
 await test('clients', async (t) => {

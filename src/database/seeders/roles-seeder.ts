@@ -1,7 +1,7 @@
 import type { CompanyDatabase } from '../company-databases.ts';
-import { withTransaction } from '../database.ts';
+import { withTransaction } from '../connection.ts';
 import { createDatabaseRoles } from '../database-roles.ts';
-import { applyRoleGrants } from '../roles/role-grants.ts';
+import { applyRoleGrants } from '../../roles/role-grants.ts';
 import { appPermissions } from './app-permissions-seeder.ts';
 import { Seeder } from './seeder.ts';
 

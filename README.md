@@ -51,7 +51,7 @@ All three databases live in the same PostgreSQL container.
 
 - **`adventureworks`**, the operational database: live records such as orders, customers, products, stock, purchasing, manufacturing and employees, in the schemas `sales`, `person`, `production`, `purchasing` and `humanresources`. It is the only database meant to be written to.
 - **`adventureworksdw`**, the data warehouse: a star schema for totals, trends and comparisons, rebuilt from the operational database every night at 02:00 UTC, and at setup. It adds finance actuals, budgets and forecasts, call centre statistics and customer surveys. Each of its sales lines matches the operational order line it comes from, rounded to four decimal places.
-- **`mcp`**, the MCP server's own data: the clients and assistants that connect, the changes assistants ask for and their approval history, and every query they run. Its tables are created by the migrations in `migrations`, which the app applies when it starts.
+- **`mcp`**, the MCP server's own data: the clients and assistants that connect, the changes assistants ask for and their approval history, and every query they run. Its tables are created by the migrations in `src/database/migrations`, which the app applies when it starts.
 
 The app runs the nightly load while it is running. `npm run command load-warehouse` runs it at any time. The new warehouse is built in a separate database and renamed into place once complete, so queries keep reading the previous one until then, and a failed load leaves it as it was.
 

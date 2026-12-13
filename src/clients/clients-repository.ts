@@ -1,4 +1,4 @@
-import type { Queryable } from '../database.ts';
+import type { Queryable } from '../database/connection.ts';
 
 export interface Client {
     id: string;

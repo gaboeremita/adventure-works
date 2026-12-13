@@ -5,7 +5,7 @@
     "dev": "node --watch src/server.ts",
     "start": "node src/server.ts",
     "typecheck": "tsc",
-    "migrate": "node-pg-migrate --config-file migrations.config.ts --migrations-dir migrations --migration-file-language sql",
+    "migrate": "node-pg-migrate --config-file migrations.config.ts --migrations-dir src/database/migrations --migration-file-language sql",
     "setup": "./setup.sh",
     "lint": "oxlint --type-aware",
     "format": "prettier --write .",

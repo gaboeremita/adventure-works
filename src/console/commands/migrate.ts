@@ -1,4 +1,4 @@
-import { runMigrations } from '../../migrate.ts';
+import { runMigrations } from '../../database/migrate.ts';
 
 /**
  * `npm run command migrate`: applies every pending migration to the MCP server

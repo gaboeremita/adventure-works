@@ -1,7 +1,7 @@
 import { createApp } from './app.ts';
 import { startSchedule } from './console/kernel.ts';
-import { createPool, setting } from './database.ts';
-import { runMigrations } from './migrate.ts';
+import { createPool, setting } from './database/connection.ts';
+import { runMigrations } from './database/migrate.ts';
 
 const port = Number(process.env.PORT ?? 3000);
 

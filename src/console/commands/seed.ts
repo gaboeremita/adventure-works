@@ -1,9 +1,9 @@
-import { createPool, setting } from '../../database.ts';
-import { DatabaseSeeder } from '../../seeders/database-seeder.ts';
-import { AppPermissionsSeeder } from '../../seeders/app-permissions-seeder.ts';
-import { DatabasePermissionsSeeder } from '../../seeders/database-permissions-seeder.ts';
-import { RolesSeeder } from '../../seeders/roles-seeder.ts';
-import type { SeederClass } from '../../seeders/seeder.ts';
+import { createPool, setting } from '../../database/connection.ts';
+import { DatabaseSeeder } from '../../database/seeders/database-seeder.ts';
+import { AppPermissionsSeeder } from '../../database/seeders/app-permissions-seeder.ts';
+import { DatabasePermissionsSeeder } from '../../database/seeders/database-permissions-seeder.ts';
+import { RolesSeeder } from '../../database/seeders/roles-seeder.ts';
+import type { SeederClass } from '../../database/seeders/seeder.ts';
 
 const seeders: Record<string, SeederClass> = {
     DatabaseSeeder,

@@ -1,6 +1,6 @@
 import { createClientsRepository } from '../../clients/clients-repository.ts';
 import { createClientsService } from '../../clients/clients-service.ts';
-import { createPool, setting } from '../../database.ts';
+import { createPool, setting } from '../../database/connection.ts';
 
 /**
  * `npm run command create-client <name>`: registers a client and prints its

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { escapeIdentifier } from 'pg';
-import type { Queryable } from './database.ts';
+import type { Queryable } from './connection.ts';
 
 export type DatabaseRoles = ReturnType<typeof createDatabaseRoles>;
 

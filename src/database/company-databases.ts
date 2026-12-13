@@ -1,4 +1,4 @@
-import { setting } from './database.ts';
+import { setting } from './connection.ts';
 
 /**
  * The two company databases, by their part in the company: the operational

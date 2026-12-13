@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type pg from 'pg';
 import { createApp } from '../../src/app.ts';
-import { createPool, setting } from '../../src/database.ts';
+import { createPool, setting } from '../../src/database/connection.ts';
 
 export interface TestApp {
     pool: pg.Pool;

@@ -1,12 +1,12 @@
 import type pg from 'pg';
-import { withTransaction } from '../database.ts';
+import { withTransaction } from '../database/connection.ts';
 import { NotFoundError } from '../errors.ts';
 import { generateToken, hashToken } from '../tokens.ts';
 import type {
     Assistant,
     AssistantsRepository,
 } from './assistants-repository.ts';
-import type { DatabaseRoles } from '../database-roles.ts';
+import type { DatabaseRoles } from '../database/database-roles.ts';
 
 export type AssistantsService = ReturnType<typeof createAssistantsService>;
 

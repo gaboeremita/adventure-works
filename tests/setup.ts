@@ -1,5 +1,5 @@
-import { connect, setting } from '../src/database.ts';
-import { runMigrations } from '../src/migrate.ts';
+import { connect, setting } from '../src/database/connection.ts';
+import { runMigrations } from '../src/database/migrate.ts';
 
 /**
  * Points the tests at the test database, brings its schema up to date and

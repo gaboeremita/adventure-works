@@ -3,8 +3,8 @@ import {
     type CompanyDatabase,
     companyDatabaseName,
     companyDatabases,
-} from '../company-databases.ts';
-import { connect, type Queryable } from '../database.ts';
+} from '../database/company-databases.ts';
+import { connect, type Queryable } from '../database/connection.ts';
 
 interface Grant {
     databaseRole: string;
