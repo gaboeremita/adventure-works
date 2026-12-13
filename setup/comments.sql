@@ -20,7 +20,6 @@ Things to know:
 - An order's territoryid is the customer's territory. It can differ from the territory the salesperson was assigned to at the time.
 - The fiscal year runs from July to June and is named after the year it ends: July 2026 to June 2027 is fiscal year 2027.
 - Online orders end on 25 October 2026 and reseller orders on 21 October 2026. Purchasing and stock movements continue to early December 2026.
-- The schemas pe, hr, pr, pu and sa hold shorthand views of person, humanresources, production, purchasing and sales, with the same rows plus an id column. Query the full schemas instead.
 
 Areas: the data sits in five schemas, one per area. Each schema's description is that area's overview: its tables, how they join, the views that already join them, and its traps. Read it before choosing tables.
 - sales: orders and order lines, customers, stores (resellers), salespeople, territories, quotas, special offers, payment cards, exchange rates and tax rates.
@@ -65,12 +64,6 @@ BEGIN
     END LOOP;
 END;
 $$;
-
-COMMENT ON SCHEMA pe IS 'Shorthand views of the person schema, with the same rows plus an id column. Query person instead.';
-COMMENT ON SCHEMA hr IS 'Shorthand views of the humanresources schema, with the same rows plus an id column. Query humanresources instead.';
-COMMENT ON SCHEMA pr IS 'Shorthand views of the production schema, with the same rows plus an id column. Query production instead.';
-COMMENT ON SCHEMA pu IS 'Shorthand views of the purchasing schema, with the same rows plus an id column. Query purchasing instead.';
-COMMENT ON SCHEMA sa IS 'Shorthand views of the sales schema, with the same rows plus an id column. Query sales instead.';
 
 -- Area overviews: one per schema, read before choosing tables.
 

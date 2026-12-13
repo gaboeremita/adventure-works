@@ -25,6 +25,12 @@
 -- salespeople. Special offers that gave no discount are replaced, every order
 -- outside the United States records its country's currency, vendors still
 -- ordered from are active, and only employees keep company email addresses.
+--
+-- The schemas pe, hr, pr, pu and sa are removed: they only hold views that
+-- repeat the person, humanresources, production, purchasing and sales tables
+-- under shorter names.
+
+DROP SCHEMA pe, hr, pr, pu, sa CASCADE;
 
 DELETE FROM purchasing.purchaseorderdetail WHERE purchaseorderid = 4002;
 DELETE FROM purchasing.purchaseorderheader WHERE purchaseorderid = 4002;
