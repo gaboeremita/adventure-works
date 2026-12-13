@@ -29,5 +29,18 @@ services:
       db:
         condition: service_healthy
 
+  setup:
+    build: ./setup
+    profiles: ["setup"]
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USERNAME:-adventureworks}
+      PGPASSWORD: ${DB_PASSWORD:-adventureworks}
+      PGDATABASE: ${DB_DATABASE:-adventureworks}
+      WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
