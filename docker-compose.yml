@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-adventureworks}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-adventureworks}
+      POSTGRES_DB: ${DB_DATABASE:-adventureworks}
+    ports:
+      - "${DB_FORWARD_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    command: npm run dev
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${DB_USERNAME:-adventureworks}:${DB_PASSWORD:-adventureworks}@db:5432/${DB_DATABASE:-adventureworks}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
