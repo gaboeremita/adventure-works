@@ -6,7 +6,11 @@
     "start": "node src/server.ts",
     "typecheck": "tsc",
     "migrate": "node-pg-migrate --config-file migrations.config.ts --migrations-dir migrations --migration-file-language sql",
-    "setup": "./setup.sh"
+    "setup": "./setup.sh",
+    "lint": "oxlint --type-aware",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
   },
   "type": "module",
   "engines": {
@@ -22,6 +26,9 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   },
   "private": true
