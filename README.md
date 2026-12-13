@@ -45,7 +45,7 @@ The app listens on port 3000. `http://localhost:3000/health` returns `{"status":
 All three databases live in the same PostgreSQL container.
 
 - **`adventureworks`**, the operational database: live records such as orders, customers, products, stock, purchasing, manufacturing and employees, in the schemas `sales`, `person`, `production`, `purchasing` and `humanresources`. It is the only database meant to be written to.
-- **`adventureworksdw`**, the data warehouse: a star schema for totals, trends and comparisons, loaded from the operational database during setup. It adds finance actuals, budgets and forecasts, call centre statistics and customer surveys. Its sales match the operational database to the cent.
+- **`adventureworksdw`**, the data warehouse: a star schema for totals, trends and comparisons, loaded from the operational database during setup. It adds finance actuals, budgets and forecasts, call centre statistics and customer surveys. Each of its sales lines matches the operational order line it comes from, rounded to four decimal places.
 - **`mcp`**, the MCP server's own data: the clients and assistants that connect, the changes assistants ask for and their approval history, and every query they run. Its tables are created by the migrations in `migrations`.
 
 Every date in the company data is moved forward so that the latest activity falls in the past week, keeping each date on its original day of the week. The setup also corrects the places where Microsoft's sample contradicts itself, so the operational database and the warehouse agree with each other. The changes are listed at the top of `setup/fix-data.sql`.

@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "migrations.config.ts"]
+  "include": ["src", "tests", "migrations.config.ts"]
 }
