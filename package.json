@@ -4,7 +4,9 @@
   "scripts": {
     "dev": "node --watch src/server.ts",
     "start": "node src/server.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "migrate": "node-pg-migrate --config-file migrations.config.ts --migrations-dir migrations --migration-file-language sql",
+    "setup": "./setup.sh"
   },
   "type": "module",
   "engines": {
@@ -19,6 +21,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "dotenv": "^18.0.10",
     "typescript": "^7.0.2"
   },
   "private": true

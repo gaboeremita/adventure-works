@@ -21,10 +21,16 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgres://${DB_USERNAME:-adventureworks}:${DB_PASSWORD:-adventureworks}@db:5432/${DB_DATABASE:-adventureworks}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-adventureworks}
+      DB_PASSWORD: ${DB_PASSWORD:-adventureworks}
+      DB_MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
       - ./src:/app/src
+      - ./migrations:/app/migrations
     depends_on:
       db:
         condition: service_healthy
@@ -38,6 +44,7 @@ services:
       PGPASSWORD: ${DB_PASSWORD:-adventureworks}
       PGDATABASE: ${DB_DATABASE:-adventureworks}
       WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
+      MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
     depends_on:
       db:
         condition: service_healthy

@@ -12,6 +12,9 @@
 # Warehouse (WAREHOUSE_DATABASE): creates the star schema, fills it from the
 # operational database, and adds finance, call centre and survey data from
 # Microsoft's AdventureWorksDW files, and describes every table.
+#
+# MCP server database (MCP_DATABASE): created if it does not exist, and
+# otherwise left as it is. The server's migrations create its tables.
 
 set -euo pipefail
 
@@ -93,5 +96,10 @@ psql -d "$WAREHOUSE_DATABASE" -v ON_ERROR_STOP=1 -q \
 
 echo "Describing the warehouse tables"
 psql -d "$WAREHOUSE_DATABASE" -v ON_ERROR_STOP=1 -q -f "${setup_dir}/warehouse/comments.sql"
+
+if [ -z "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${MCP_DATABASE}'")" ]; then
+    echo "Creating the ${MCP_DATABASE} database"
+    psql -d postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"${MCP_DATABASE}\""
+fi
 
 echo "AdventureWorks is installed in ${PGDATABASE} and ${WAREHOUSE_DATABASE}"
