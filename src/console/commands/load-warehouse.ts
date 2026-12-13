@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { connect, setting } from '../../database.ts';
+import { connect, createPool, setting } from '../../database.ts';
+import { applyRoleGrants } from '../../roles/role-grants.ts';
 
 const sqlDirectory = new URL('../../warehouse/', import.meta.url);
 
@@ -15,7 +16,8 @@ async function runFile(
  *
  * The new warehouse is built in a separate database and renamed into place once
  * it is complete, so queries keep reading the previous warehouse until then. If
- * the build fails, the previous warehouse is left as it is.
+ * the build fails, the previous warehouse is left as it is. The new warehouse
+ * starts without grants, so the roles' warehouse permissions are granted again.
  */
 export async function loadWarehouse(): Promise<void> {
     const operationalDatabase = setting('DB_DATABASE');
@@ -55,6 +57,14 @@ export async function loadWarehouse(): Promise<void> {
         await server.query(
             `ALTER DATABASE ${server.escapeIdentifier(loadingDatabase)} RENAME TO ${server.escapeIdentifier(warehouseDatabase)}`,
         );
+
+        const mcp = createPool(setting('DB_MCP_DATABASE'));
+
+        try {
+            await applyRoleGrants(mcp, { database: 'warehouse' });
+        } finally {
+            await mcp.end();
+        }
     } catch (error) {
         await server.query(
             `DROP DATABASE IF EXISTS ${server.escapeIdentifier(loadingDatabase)} WITH (FORCE)`,

@@ -1,0 +1,78 @@
+import type pg from 'pg';
+import { withTransaction } from '../database.ts';
+import { NotFoundError } from '../errors.ts';
+import { generateToken, hashToken } from '../tokens.ts';
+import type {
+    Assistant,
+    AssistantsRepository,
+} from './assistants-repository.ts';
+import type { DatabaseRoles } from '../database-roles.ts';
+
+export type AssistantsService = ReturnType<typeof createAssistantsService>;
+
+/**
+ * Creates and revokes the assistants that a client manages.
+ */
+export function createAssistantsService({
+    pool,
+    assistants,
+    roles,
+}: {
+    pool: pg.Pool;
+    assistants: AssistantsRepository;
+    roles: DatabaseRoles;
+}) {
+    return {
+        /**
+         * Creates an assistant with its own role and returns it with its token.
+         * The row and the role are created together or not at all. Only the
+         * token's hash is stored, so the token cannot be shown again.
+         */
+        async create(
+            clientId: string,
+            name: string,
+        ): Promise<Assistant & { token: string }> {
+            const token = generateToken();
+            const databaseRole = roles.newName('assistant');
+
+            const assistant = await withTransaction(
+                pool,
+                async (connection) => {
+                    await roles.create(connection, databaseRole);
+
+                    return assistants.create(connection, {
+                        clientId,
+                        name,
+                        databaseRole,
+                        tokenHash: hashToken(token),
+                    });
+                },
+            );
+
+            return { ...assistant, token };
+        },
+
+        /**
+         * Revokes one of the client's assistants: its token stops working and its
+         * role is dropped. An assistant of another client, an unknown one and one
+         * already revoked are all reported as not found.
+         */
+        async revoke(clientId: string, assistantId: string): Promise<void> {
+            await withTransaction(pool, async (connection) => {
+                const assistant = await assistants.revoke(
+                    connection,
+                    clientId,
+                    assistantId,
+                );
+
+                if (!assistant) {
+                    throw new NotFoundError('Assistant not found');
+                }
+
+                if (assistant.databaseRole) {
+                    await roles.drop(connection, assistant.databaseRole);
+                }
+            });
+        },
+    };
+}

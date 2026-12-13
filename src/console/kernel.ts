@@ -1,11 +1,18 @@
 import { Cron } from 'croner';
+import { createClientCommand } from './commands/create-client.ts';
 import { loadWarehouse } from './commands/load-warehouse.ts';
+import { migrateCommand } from './commands/migrate.ts';
+import { seedCommand } from './commands/seed.ts';
 
 /**
- * Every command that can be run by name with `npm run command <name>`.
+ * Every command that can be run by name with `npm run command <name>`,
+ * followed by its arguments.
  */
-export const commands: Record<string, () => Promise<void>> = {
+export const commands: Record<string, (args: string[]) => Promise<void>> = {
     'load-warehouse': loadWarehouse,
+    'create-client': createClientCommand,
+    migrate: migrateCommand,
+    seed: seedCommand,
 };
 
 /**
@@ -34,15 +41,15 @@ export function startSchedule(): Cron[] {
                             error,
                         ),
                 },
-                () => runCommand(name),
+                () => runCommand(name, []),
             ),
     );
 }
 
 /**
- * Runs one command by name and logs how long it took.
+ * Runs one command by name with its arguments and logs how long it took.
  */
-export async function runCommand(name: string): Promise<void> {
+export async function runCommand(name: string, args: string[]): Promise<void> {
     const command = commands[name];
 
     if (!command) {
@@ -53,7 +60,7 @@ export async function runCommand(name: string): Promise<void> {
 
     const startedAt = performance.now();
     console.log(`Running ${name}`);
-    await command();
+    await command(args);
     console.log(
         `Finished ${name} in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`,
     );

@@ -48,6 +48,7 @@ services:
       PGDATABASE: ${DB_DATABASE:-adventureworks}
       WAREHOUSE_DATA_DIR: /warehouse-data
       MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
+      MCP_TEST_DATABASE: ${DB_MCP_TEST_DATABASE:-mcp_test}
     volumes:
       - warehouse-data:/warehouse-data
     depends_on:

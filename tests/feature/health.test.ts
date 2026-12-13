@@ -1,26 +1,15 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
-import { after, before, test } from 'node:test';
-import type { Server } from 'node:http';
-import { createApp } from '../../src/app.ts';
+import { test } from 'node:test';
+import { startTestApp } from '../support/test-app.ts';
 
-let server: Server;
-let baseUrl: string;
+await test('health route', async (t) => {
+    const app = await startTestApp();
+    t.after(() => app.close());
 
-before(async () => {
-    server = createApp().listen(0);
-    await new Promise((resolve) => server.once('listening', resolve));
-    const { port } = server.address() as AddressInfo;
-    baseUrl = `http://127.0.0.1:${port}`;
-});
+    await t.test('reports the app is up', async () => {
+        const response = await fetch(app.url('/health'));
 
-after(() => {
-    server.close();
-});
-
-await test('the health route reports the app is up', async () => {
-    const response = await fetch(`${baseUrl}/health`);
-
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: 'ok' });
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { status: 'ok' });
+    });
 });
