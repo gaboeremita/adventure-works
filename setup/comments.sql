@@ -19,7 +19,8 @@ Things to know:
 - An order with onlineorderflag true was placed online by an individual customer; false means a reseller order taken by a salesperson.
 - An order's territoryid is the customer's territory. It can differ from the territory the salesperson was assigned to at the time.
 - The fiscal year runs from July to June and is named after the year it ends: July 2026 to June 2027 is fiscal year 2027.
-- Online orders end on 25 October 2026 and reseller orders on 21 October 2026. Purchasing and stock movements continue to early December 2026.
+- Online orders end on 25 October 2026 and reseller orders on 21 October 2026. Purchasing and stock movements continue to early December 2026. There are no orders after those dates: October 2026 is a partial month, and November and December 2026 have none. Say so whenever a question covers those months.
+- Reseller orders arrive in one or two batches a month, each on a single day, so monthly reseller totals swing a lot. Judge trends on quarters or three-month totals.
 
 Areas: the data sits in five schemas, one per area. Each schema's description is that area's overview: its tables, how they join, the views that already join them, and its traps. Read it before choosing tables.
 - sales: orders and order lines, customers, stores (resellers), salespeople, territories, quotas, special offers, payment cards, exchange rates and tax rates.
@@ -69,6 +70,10 @@ $$;
 
 COMMENT ON SCHEMA sales IS $overview$
 Sales: everything from a customer's order to a salesperson's quota.
+
+Channels and prices
+- The company sells through two channels at different prices. Online orders (onlineorderflag true) are sold to individual customers at the product's list price. Reseller orders (onlineorderflag false) are sold to bike shops at wholesale prices, on average a little under 60% of list price.
+- A reseller unitprice far below listprice is normal, not an error. Split by onlineorderflag before comparing prices, discounts or margins, and never average the two channels together.
 
 Orders
 - salesorderheader: one row per order, with its dates, customer, salesperson (reseller orders only), territory, addresses, payment card, exchange rate and totals (subtotal, taxamt, freight, totaldue). onlineorderflag separates online orders from reseller orders.
@@ -164,7 +169,7 @@ COMMENT ON SCHEMA production IS $overview$
 Production: products, what they cost and sell for, what is in stock, and how they are made.
 
 Products
-- product: every product, from bikes, clothing and accessories to the parts used to build them. finishedgoodsflag true means it is sold; makeflag true means it is made in-house, false that it is bought. listprice and standardcost are current; sellstartdate and sellenddate say when it is on sale.
+- product: every product, from bikes, clothing and accessories to the parts used to build them. Each size and colour is a separate product: Mountain-200 Black, 38 and Mountain-200 Silver, 42 are two products of one model. Count or group by productmodelid when the question is about models. finishedgoodsflag true means it is sold; makeflag true means it is made in-house, false that it is bought. listprice and standardcost are current; sellstartdate and sellenddate say when it is on sale.
 - productsubcategory and productcategory: the categories Bikes, Components, Clothing and Accessories. Parts that are never sold have no subcategory.
 - productlistpricehistory and productcosthistory: list price and standard cost over time; an empty enddate is the current one.
 - productmodel, productdescription, productmodelproductdescriptionculture and culture: models and their descriptions in several languages.
@@ -253,6 +258,7 @@ COMMENT ON TABLE sales.currencyrate IS 'Daily exchange rates from US dollars to 
 -- Purchasing
 
 COMMENT ON COLUMN purchasing.purchaseorderheader.subtotal IS 'Purchase order total before tax and freight: the sum of unitprice * orderqty over the order''s lines.';
+COMMENT ON COLUMN production.product.productline IS 'Riding style a product is meant for: R = road, M = mountain, T = touring, S = standard (general use). It is also set on frames, wheels, clothing and other parts, so it does not mean the product is a bike. To find bikes, filter to the Bikes category; a bike''s type is its subcategory: Road Bikes, Mountain Bikes or Touring Bikes.';
 COMMENT ON COLUMN production.transactionhistory.referenceorderlineid IS 'Position of the line within the referenced order (1, 2, 3 and so on), not the order line''s id. Match a sales order line on referenceorderid and productid.';
 COMMENT ON COLUMN production.transactionhistoryarchive.referenceorderlineid IS 'Position of the line within the referenced order (1, 2, 3 and so on), not the order line''s id. Match a sales order line on referenceorderid and productid.';
 

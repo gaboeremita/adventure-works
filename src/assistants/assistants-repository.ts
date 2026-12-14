@@ -7,6 +7,13 @@ export interface Assistant {
     createdAt: Date;
 }
 
+/**
+ * An assistant with its database login. The password is encrypted.
+ */
+export interface AssistantLogin extends Assistant {
+    databasePassword: string | null;
+}
+
 export type AssistantsRepository = ReturnType<
     typeof createAssistantsRepository
 >;
@@ -41,6 +48,43 @@ export function createAssistantsRepository() {
             );
 
             return result.rows[0]!;
+        },
+
+        /**
+         * The assistant a token hash belongs to, unless it is unknown or revoked,
+         * with its database login.
+         */
+        async findActiveByTokenHash(
+            database: Queryable,
+            tokenHash: string,
+        ): Promise<AssistantLogin | undefined> {
+            const result = await database.query<AssistantLogin>(
+                `SELECT id, name, database_role AS "databaseRole", database_password AS "databasePassword",
+                        created_at AS "createdAt"
+                 FROM assistants
+                 WHERE token_hash = $1 AND revoked_at IS NULL`,
+                [tokenHash],
+            );
+
+            return result.rows[0];
+        },
+
+        /**
+         * One of a client's assistants that is not revoked, or nothing.
+         */
+        async findActive(
+            database: Queryable,
+            clientId: string,
+            assistantId: string,
+        ): Promise<Assistant | undefined> {
+            const result = await database.query<Assistant>(
+                `SELECT id, name, database_role AS "databaseRole", created_at AS "createdAt"
+                 FROM assistants
+                 WHERE id = $1 AND client_id = $2 AND revoked_at IS NULL`,
+                [assistantId, clientId],
+            );
+
+            return result.rows[0];
         },
 
         /**

@@ -9,12 +9,13 @@ What it is for: history for analysis. Use it for totals, trends and comparisons 
 
 For specific live records, current status and any change, use the operational database instead. This warehouse is rebuilt from it every night at 02:00 (UTC), so changes made there since then do not appear here yet.
 
-How it is laid out: a star schema. Fact tables (fact...) hold one row per event with the numbers; dimension tables (dim...) describe the keys in them. Join facts to dimensions on their ...key columns. Every fact also has its date as a timestamp column, so dimdate is only needed for fiscal periods, week numbers and month names.
+How it is laid out: a star schema. Fact tables (fact...) hold one row per event with the numbers; dimension tables (dim...) describe the keys in them. Join facts to dimensions on their ...key columns. Every fact also has its date as a timestamp column, so dimdate is only needed for fiscal periods, week numbers and month names. Every table is in one area, public: to describe a table, give only its name, such as factinternetsales.
 
 Things to know:
 - Sales amounts are in US dollars. Finance amounts are in each organisation's own currency (dimorganization.currencykey), so convert before adding organisations with different currencies together.
 - The fiscal year runs from July to June and is named after the year it ends: July 2026 to June 2027 is fiscal year 2027. dimdate has both calendar and fiscal periods.
-- Online sales (factinternetsales) end on 25 October 2026, reseller sales (factresellersales) on 21 October 2026, and finance actuals with August 2026. Budgets and forecasts run to June 2027.
+- Online sales (factinternetsales) end on 25 October 2026, reseller sales (factresellersales) on 21 October 2026, and finance actuals with August 2026. Budgets and forecasts run to June 2027. There are no sales after those dates: October 2026 is a partial month, with very little online sales, and November and December 2026 have none. Say so whenever a question covers those months.
+- Reseller orders arrive in one or two batches a month, each on a single day, so monthly reseller totals swing a lot. Judge trends on quarters or three-month totals.
 - A sale's territory is the customer's territory. It can differ from the territory of the salesperson who took the order.
 - Budgets after the first fiscal year, and all forecasts, are generated planning figures, not records of real decisions.
 
@@ -91,11 +92,11 @@ COMMENT ON COLUMN dimreseller.yearopened IS 'Year the reseller''s business opene
 
 COMMENT ON TABLE dimproductcategory IS 'Product categories: Bikes, Components, Clothing and Accessories.';
 COMMENT ON TABLE dimproductsubcategory IS 'Product subcategories, such as Mountain Bikes or Helmets, each in one category.';
-COMMENT ON TABLE dimproduct IS 'Products, including parts used in manufacturing that are never sold (finishedgoodsflag false, no subcategory).';
+COMMENT ON TABLE dimproduct IS 'Products, including parts used in manufacturing that are never sold (finishedgoodsflag false, no subcategory). Each size and colour is a separate product; modelname is the model they belong to, such as Mountain-200. Count or group by modelname when the question is about models.';
 COMMENT ON COLUMN dimproduct.productkey IS 'ProductID of the product in the operational database.';
 COMMENT ON COLUMN dimproduct.productalternatekey IS 'Product number, such as BK-M68B-42.';
 COMMENT ON COLUMN dimproduct.englishdescription IS 'Product model description in English.';
-COMMENT ON COLUMN dimproduct.productline IS 'R = road, M = mountain, T = touring, S = standard (general use).';
+COMMENT ON COLUMN dimproduct.productline IS 'Riding style a product is meant for: R = road, M = mountain, T = touring, S = standard (general use). It is also set on frames, wheels, clothing and other parts, so it does not mean the product is a bike. To find bikes, filter to the Bikes category; a bike''s type is its subcategory: Road Bikes, Mountain Bikes or Touring Bikes.';
 COMMENT ON COLUMN dimproduct.class IS 'Quality level: H = high, M = medium, L = low.';
 COMMENT ON COLUMN dimproduct.style IS 'W = women''s, M = men''s, U = universal.';
 COMMENT ON COLUMN dimproduct.standardcost IS 'Current standard cost to make or buy one unit, in US dollars. Sales facts carry the cost on the order date.';
@@ -136,8 +137,8 @@ COMMENT ON COLUMN dimemployee.status IS 'Current while the employee works at the
 
 -- Sales
 
-COMMENT ON TABLE factinternetsales IS 'Online sales to individual customers, one row per order line. Amounts are in US dollars. Ends on 25 October 2026.';
-COMMENT ON TABLE factresellersales IS 'Sales to resellers taken by salespeople, one row per order line. Amounts are in US dollars. Ends on 21 October 2026.';
+COMMENT ON TABLE factinternetsales IS 'Online sales to individual customers, one row per order line, always at the product''s list price. Compare prices and margins with factresellersales separately, never averaged together. Amounts are in US dollars. Ends on 25 October 2026, so October 2026 is a partial month.';
+COMMENT ON TABLE factresellersales IS 'Sales to resellers taken by salespeople, one row per order line, at wholesale prices: on average a little under 60% of list price, which is normal. Compare prices and margins with factinternetsales separately, never averaged together. Orders arrive in one or two batches a month, so monthly totals swing; judge trends on quarters. Amounts are in US dollars. Ends on 21 October 2026, so October 2026 is a partial month.';
 
 DO $$
 DECLARE

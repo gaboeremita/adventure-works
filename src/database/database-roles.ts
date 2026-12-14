@@ -42,5 +42,29 @@ export function createDatabaseRoles() {
         async drop(database: Queryable, name: string): Promise<void> {
             await database.query(`DROP ROLE ${escapeIdentifier(name)}`);
         },
+
+        /**
+         * Makes `member` a member of `role`, so it can do whatever `role` is
+         * granted.
+         */
+        async addMember(
+            database: Queryable,
+            role: string,
+            member: string,
+        ): Promise<void> {
+            await database.query(
+                `GRANT ${escapeIdentifier(role)} TO ${escapeIdentifier(member)}`,
+            );
+        },
+
+        async removeMember(
+            database: Queryable,
+            role: string,
+            member: string,
+        ): Promise<void> {
+            await database.query(
+                `REVOKE ${escapeIdentifier(role)} FROM ${escapeIdentifier(member)}`,
+            );
+        },
     };
 }
