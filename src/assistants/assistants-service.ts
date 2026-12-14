@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { withTransaction } from '../database/connection.ts';
 import { NotFoundError } from '../errors.ts';
+import { encrypt } from '../encryption.ts';
 import { generateToken, hashToken } from '../tokens.ts';
 import type {
     Assistant,
@@ -24,9 +25,10 @@ export function createAssistantsService({
 }) {
     return {
         /**
-         * Creates an assistant with its own role and returns it with its token.
-         * The row and the role are created together or not at all. Only the
-         * token's hash is stored, so the token cannot be shown again.
+         * Creates an assistant with its own database role, which can log in with
+         * a random password stored encrypted, and returns it with its token. The
+         * row and the role are created together or not at all. Only the token's
+         * hash is stored, so the token cannot be shown again.
          */
         async create(
             clientId: string,
@@ -34,16 +36,22 @@ export function createAssistantsService({
         ): Promise<Assistant & { token: string }> {
             const token = generateToken();
             const databaseRole = roles.newName('assistant');
+            const databasePassword = generateToken();
 
             const assistant = await withTransaction(
                 pool,
                 async (connection) => {
-                    await roles.create(connection, databaseRole);
+                    await roles.create(
+                        connection,
+                        databaseRole,
+                        databasePassword,
+                    );
 
                     return assistants.create(connection, {
                         clientId,
                         name,
                         databaseRole,
+                        databasePassword: encrypt(databasePassword),
                         tokenHash: hashToken(token),
                     });
                 },

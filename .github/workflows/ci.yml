@@ -33,6 +33,7 @@ jobs:
       DB_USERNAME: adventureworks
       DB_PASSWORD: adventureworks
       DB_MCP_TEST_DATABASE: mcp_test
+      APP_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
     steps:
       - uses: actions/checkout@v7

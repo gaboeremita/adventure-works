@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClientsRepository } from '../../src/clients/clients-repository.ts';
 import { createClientsService } from '../../src/clients/clients-service.ts';
+import pg from 'pg';
+import { connectionConfig, setting } from '../../src/database/connection.ts';
+import { decrypt } from '../../src/encryption.ts';
 import { hashToken } from '../../src/tokens.ts';
 import { startTestApp } from '../support/test-app.ts';
 
@@ -87,7 +90,7 @@ await test('assistants', async (t) => {
     });
 
     await t.test(
-        'creating an assistant returns its token once and gives it a role that cannot log in',
+        'creating an assistant returns its token once and gives it a role that logs in with its stored password',
         async () => {
             const response = await request(
                 'POST',
@@ -107,16 +110,36 @@ await test('assistants', async (t) => {
             assert.equal(body.name, 'Clara');
 
             const stored = await app.pool.query(
-                'SELECT token_hash, database_role FROM assistants WHERE id = $1',
+                'SELECT token_hash, database_role, database_password FROM assistants WHERE id = $1',
                 [body.id],
             );
             assert.equal(stored.rows[0]?.token_hash, hashToken(body.token));
 
-            const role = await app.pool.query(
-                'SELECT rolcanlogin FROM pg_roles WHERE rolname = $1',
-                [stored.rows[0]?.database_role],
+            const login = {
+                ...connectionConfig('postgres'),
+                user: stored.rows[0]?.database_role,
+                password: decrypt(stored.rows[0]?.database_password),
+            };
+            const asAssistant = new pg.Client(login);
+            await asAssistant.connect();
+            const session = await asAssistant.query(
+                'SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user',
             );
-            assert.deepEqual(role.rows, [{ rolcanlogin: false }]);
+            await asAssistant.end();
+            assert.deepEqual(session.rows, [
+                {
+                    current_user: stored.rows[0]?.database_role,
+                    rolsuper: false,
+                },
+            ]);
+
+            await assert.rejects(
+                new pg.Client({
+                    ...login,
+                    database: setting('DB_MCP_DATABASE'),
+                }).connect(),
+                /permission denied for database/,
+            );
         },
     );
 

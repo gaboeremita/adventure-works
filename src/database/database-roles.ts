@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import { escapeIdentifier } from 'pg';
+import { escapeIdentifier, escapeLiteral } from 'pg';
 import type { Queryable } from './connection.ts';
 
 export type DatabaseRoles = ReturnType<typeof createDatabaseRoles>;
 
 /**
- * The PostgreSQL roles behind assistants and roles. None can log in: an
- * assistant's database role is a member of the database roles of its roles, and
- * the server switches to it with SET ROLE for each of the assistant's queries.
- * Roles belong to the whole database server, so a role made through one
+ * The PostgreSQL roles behind assistants and roles. An assistant's database
+ * role is a member of the database roles of its roles, and the server logs in
+ * as it to run the assistant's queries, so nothing in them can act with more
+ * than its grants. A role's database role only holds grants. Roles belong to the whole database server, so a role made through one
  * database exists in every database.
  */
 export function createDatabaseRoles() {
@@ -20,9 +20,22 @@ export function createDatabaseRoles() {
             return `${prefix}_${randomBytes(6).toString('hex')}`;
         },
 
-        async create(database: Queryable, name: string): Promise<void> {
+        /**
+         * Creates a role. With a password it can log in, as an assistant's role
+         * does; without one it only holds grants, as a role's role does.
+         */
+        async create(
+            database: Queryable,
+            name: string,
+            password?: string,
+        ): Promise<void> {
+            const login =
+                password === undefined
+                    ? 'NOLOGIN'
+                    : `LOGIN PASSWORD ${escapeLiteral(password)}`;
+
             await database.query(
-                `CREATE ROLE ${escapeIdentifier(name)} NOLOGIN`,
+                `CREATE ROLE ${escapeIdentifier(name)} ${login}`,
             );
         },
 

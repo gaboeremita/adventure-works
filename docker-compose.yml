@@ -29,6 +29,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-adventureworks}
       DB_WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
       DB_MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
+      APP_KEY: ${APP_KEY}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:

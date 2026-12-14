@@ -21,7 +21,7 @@ npm run setup
 
 `npm run setup` does the following:
 
-1. Creates `.env` from `.env.example` if `.env` does not exist. An existing `.env` is left as it is.
+1. Creates `.env` from `.env.example` if `.env` does not exist, with a new random `APP_KEY`, which encrypts the passwords the server logs in to the company databases with. An existing `.env` is left as it is.
 2. Starts the PostgreSQL container and waits until it is ready.
 3. Downloads Microsoft's AdventureWorks data and checks each download against a fixed SHA-256 checksum. It rebuilds the operational database from that data, and saves the warehouse files in a Docker volume that the database server reads.
 4. Creates the `mcp` database, and the `mcp_test` database the tests use, if they do not exist.

@@ -23,17 +23,19 @@ export function createAssistantsRepository() {
                 clientId: string;
                 name: string;
                 databaseRole: string | null;
+                databasePassword: string | null;
                 tokenHash: string;
             },
         ): Promise<Assistant> {
             const result = await database.query<Assistant>(
-                `INSERT INTO assistants (client_id, name, database_role, token_hash)
-                 VALUES ($1, $2, $3, $4)
+                `INSERT INTO assistants (client_id, name, database_role, database_password, token_hash)
+                 VALUES ($1, $2, $3, $4, $5)
                  RETURNING id, name, database_role AS "databaseRole", created_at AS "createdAt"`,
                 [
                     assistant.clientId,
                     assistant.name,
                     assistant.databaseRole,
+                    assistant.databasePassword,
                     assistant.tokenHash,
                 ],
             );
