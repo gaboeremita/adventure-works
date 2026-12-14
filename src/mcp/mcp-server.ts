@@ -1,7 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { AssistantLogin } from '../assistants/assistants-repository.ts';
-import { companyDatabases } from '../database/company-databases.ts';
+import {
+    type CompanyDatabase,
+    companyDatabases,
+} from '../database/company-databases.ts';
 import { connectAsAssistant } from './assistant-connection.ts';
 import type { QueriesRepository } from './queries-repository.ts';
 import { RETURNED_ROWS, runQuery } from './run-query.ts';
@@ -17,7 +20,7 @@ Its data is in two PostgreSQL databases:
 - operational: the live records, up to the minute. Use it for single orders, customers, products or people, and for anything that happened today.
 - warehouse: history for analysis, rebuilt every night from the operational database. Use it for totals, trends and comparisons over months or years.
 
-Before querying a subject, call describe_schema: first with only the database for its map, then with an area for that area's tables, then with a table for its columns and keys. It only shows what you are allowed to read.
+Before querying a subject, call describe_schema: first with only the database for its map, then with an area for that area's tables, then with the tables you need for their columns and keys, all in one call. It only shows what you are allowed to read.
 
 run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows. Aggregate in SQL rather than fetching many rows. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.`;
 
@@ -30,6 +33,35 @@ function failure(error: unknown) {
         ...text(error instanceof Error ? error.message : String(error)),
         isError: true,
     };
+}
+
+/**
+ * Describes every table asked for. A table that cannot be described is
+ * answered with its error in its place; the result is an error only when
+ * none could be described.
+ */
+async function describeTables(
+    connection: Parameters<typeof describeTable>[0],
+    database: CompanyDatabase,
+    tables: string[],
+) {
+    const descriptions: string[] = [];
+    let failures = 0;
+
+    for (const table of tables) {
+        try {
+            descriptions.push(await describeTable(connection, database, table));
+        } catch (error) {
+            failures++;
+            descriptions.push(
+                error instanceof Error ? error.message : String(error),
+            );
+        }
+    }
+
+    const result = text(descriptions.join('\n\n---\n\n'));
+
+    return failures === tables.length ? { ...result, isError: true } : result;
 }
 
 const databaseSchema = z
@@ -56,18 +88,19 @@ export function createMcpServer(
         {
             title: 'Describe the company data',
             description:
-                'Describes a company database at three levels: with only the database, its map; with an area (such as sales or humanresources), that area and the tables you can read in it; with a table (area.table), its columns and keys.',
+                'Describes a company database at three levels: with only the database, its map; with an area (such as sales or humanresources), that area and the tables you can read in it; with tables (area.table), the columns and keys of each, so ask for every table you need in one call.',
             inputSchema: z.object({
                 database: databaseSchema,
                 area: z.string().optional().describe('An area (schema) name'),
-                table: z
-                    .string()
+                tables: z
+                    .array(z.string())
+                    .min(1)
                     .optional()
-                    .describe('A table or view, as area.table'),
+                    .describe('Tables or views, each as area.table'),
             }),
             annotations: { readOnlyHint: true },
         },
-        async ({ database, area, table }) => {
+        async ({ database, area, tables }) => {
             try {
                 const connection = await connectAsAssistant(
                     assistant,
@@ -75,9 +108,11 @@ export function createMcpServer(
                 );
 
                 try {
-                    if (table) {
-                        return text(
-                            await describeTable(connection, database, table),
+                    if (tables) {
+                        return await describeTables(
+                            connection,
+                            database,
+                            tables,
                         );
                     }
 
