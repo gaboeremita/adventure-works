@@ -25,7 +25,7 @@ Before querying a subject, call describe_schema: first with only the database fo
 
 run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows. Aggregate in SQL rather than fetching many rows. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.
 
-request_change asks for a change to the operational database. The change waits for the user to approve or deny it, and runs only once approved. describe_schema says which changes you can ask for in each table. Read the rows first, then ask for exactly the change the user wants. The result shows every value it would change: check it before telling the user, and say that the change waits for their approval. You hear the decision in a later message.`;
+request_change is how a change reaches the user: it previews the change, shows it to them to approve or deny, and runs it once they approve. A change you only describe in your reply never reaches them. describe_schema says which changes you can ask for in each table. Read the rows first, then request exactly the change the user wants. Check every value in the result, and only then tell the user what waits for their decision, which you hear in a later message.`;
 
 /**
  * Where a result of request_change names the action it made, for the client:
