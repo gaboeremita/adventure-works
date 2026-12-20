@@ -2,7 +2,7 @@
 
 A mock company for AI assistants to work with: Adventure Works Cycles, a fictional bicycle manufacturer that sells online and through bike shops in North America, Europe and Australia.
 
-The project builds the company's databases in PostgreSQL from Microsoft's AdventureWorks sample, and holds a Node app that will serve them to assistants over the Model Context Protocol (MCP). The MCP server is not built yet: the app currently answers only a health check.
+The project builds the company's databases in PostgreSQL from Microsoft's AdventureWorks sample, and holds a Node app that serves them to assistants over the Model Context Protocol (MCP), at `/mcp`. It also has the company's policies and reference documents, in `knowledge`.
 
 ## Requirements
 
@@ -58,6 +58,10 @@ The app runs the nightly load while it is running. `npm run command load-warehou
 Every date in the company data is moved forward so that the latest activity falls in the past week, keeping each date on its original day of the week. The setup also corrects the places where Microsoft's sample contradicts itself, so the operational database and the warehouse agree with each other. The changes are listed at the top of `setup/fix-data.sql`.
 
 Every table and column in both company databases has a description, stored as a PostgreSQL comment. Each database's own comment explains what it is for and how its tables join, and each operational schema's comment gives an overview of its area. Most database tools show these comments.
+
+## The company documents
+
+`knowledge` holds twelve Markdown documents about the company: its organization, strategy, policies, KPI definitions and glossary. The server doesn't serve them. They are for importing into the knowledge base of the application the assistants run in.
 
 ## Admin API
 

@@ -266,6 +266,8 @@ COMMENT ON TABLE sales.currencyrate IS 'Daily exchange rates from US dollars to 
 -- Purchasing
 
 COMMENT ON COLUMN purchasing.purchaseorderheader.subtotal IS 'Purchase order total before tax and freight: the sum of unitprice * orderqty over the order''s lines.';
+COMMENT ON COLUMN purchasing.productvendor.minorderqty IS 'The minimum quantity that should be ordered.';
+COMMENT ON COLUMN purchasing.productvendor.maxorderqty IS 'The maximum quantity that should be ordered.';
 COMMENT ON COLUMN production.product.productline IS 'Riding style a product is meant for: R = road, M = mountain, T = touring, S = standard (general use). It is also set on frames, wheels, clothing and other parts, so it does not mean the product is a bike. To find bikes, filter to the Bikes category; a bike''s type is its subcategory: Road Bikes, Mountain Bikes or Touring Bikes.';
 COMMENT ON COLUMN production.transactionhistory.referenceorderlineid IS 'Position of the line within the referenced order (1, 2, 3 and so on), not the order line''s id. Match a sales order line on referenceorderid and productid.';
 COMMENT ON COLUMN production.transactionhistoryarchive.referenceorderlineid IS 'Position of the line within the referenced order (1, 2, 3 and so on), not the order line''s id. Match a sales order line on referenceorderid and productid.';
