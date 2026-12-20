@@ -197,6 +197,11 @@ Views that already join
 Traps
 - In stock movements, referenceorderlineid is the line's position within its order (1, 2, 3), not the order line's id. Match a sales order line on referenceorderid and productid.
 - For stock on hand, use productinventory rather than adding up movements.
+- Most parts that are never sold have a standardcost of 0: their cost isn't recorded. A stock value based on standardcost leaves them out, so say so and give their units.
+- Some finished products, all of them frames, have no productinventory row, although many are still sold. Their stock is unknown, not zero. Start from product with a left join to productinventory to find them, and list them separately.
+- productinventory still holds stock of products whose sellenddate has passed. Report that stock separately, and leave those products out of lists of what to reorder.
+- Components, parts, and the tires and tubes listed under Accessories are mostly used to build bikes, not sold, so sales alone understate their demand. For demand or months of cover, add the units used in production to the units sold: workorder joined to billofmaterials on productassemblyid = workorder.productid with an empty enddate, summing orderqty * perassemblyqty per componentid.
+- The units used in production are calculated from work orders and the bill of materials; no table records a part being used. Say the figure is calculated. For parts that are bought (makeflag false), purchase orders cover far less than the calculated use, so it can't be confirmed against what was received.
 $overview$;
 
 COMMENT ON SCHEMA purchasing IS $overview$
@@ -238,6 +243,8 @@ COMMENT ON COLUMN sales.salesorderheader.freight IS 'Shipping cost, in US dollar
 COMMENT ON COLUMN sales.salesorderheader.totaldue IS 'Total due from the customer, in US dollars: subtotal + taxamt + freight.';
 COMMENT ON COLUMN sales.salesorderdetail.unitprice IS 'Selling price of one unit, in US dollars, before the discount.';
 COMMENT ON COLUMN sales.salesorderdetail.unitpricediscount IS 'Discount as a fraction of the unit price (0.02 = 2%). A line''s value is unitprice * (1 - unitpricediscount) * orderqty.';
+COMMENT ON COLUMN sales.specialoffer.discountpct IS 'Discount as a fraction of the unit price (0.15 = 15%).';
+COMMENT ON COLUMN sales.salestaxrate.taxrate IS 'Tax rate in percent (7.5 = 7.5%).';
 
 -- Salespeople and territories
 
@@ -245,6 +252,7 @@ COMMENT ON TABLE sales.salesterritoryhistory IS 'Territories each salesperson wa
 COMMENT ON COLUMN sales.salesterritoryhistory.enddate IS 'Date the assignment ended; empty while it is current.';
 COMMENT ON COLUMN sales.salesperson.territoryid IS 'Territory the salesperson is currently assigned to; empty for the regional sales managers, who sell across their region. Foreign key to SalesTerritory.TerritoryID.';
 COMMENT ON COLUMN sales.salesperson.salesquota IS 'Projected yearly sales, in US dollars: the sum of the salesperson''s latest four quarterly quotas in SalesPersonQuotaHistory.';
+COMMENT ON COLUMN sales.salesperson.commissionpct IS 'Commission as a fraction of each sale (0.015 = 1.5%).';
 COMMENT ON COLUMN sales.salesperson.salesytd IS 'Order subtotals taken this calendar year, in US dollars, calculated at setup. Not updated by later orders: sum the orders for a current figure.';
 COMMENT ON COLUMN sales.salesperson.saleslastyear IS 'Order subtotals taken last calendar year, in US dollars, calculated at setup.';
 COMMENT ON COLUMN sales.salesterritory.salesytd IS 'Sales in the territory this calendar year, in US dollars, calculated at setup. Not updated by later orders: sum the orders for a current figure.';

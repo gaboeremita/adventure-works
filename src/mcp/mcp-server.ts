@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import type { ActionsService } from '../actions/actions-service.ts';
 import type { AssistantLogin } from '../assistants/assistants-repository.ts';
 import {
     type CompanyDatabase,
@@ -22,7 +23,15 @@ Its data is in two PostgreSQL databases:
 
 Before querying a subject, call describe_schema: first with only the database for its map, then with an area for that area's tables, then with the tables you need for their columns and keys, all in one call. It only shows what you are allowed to read.
 
-run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows. Aggregate in SQL rather than fetching many rows. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.`;
+run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows. Aggregate in SQL rather than fetching many rows. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.
+
+request_change asks for a change to the operational database. The change waits for the user to approve or deny it, and runs only once approved. describe_schema says which changes you can ask for in each table. Read the rows first, then ask for exactly the change the user wants. The result shows every value it would change: check it before telling the user, and say that the change waits for their approval. You hear the decision in a later message.`;
+
+/**
+ * Where a result of request_change names the action it made, for the client:
+ * the action is read and decided on through the /admin routes.
+ */
+const ACTION_ID = 'approval/actionId';
 
 function text(value: string) {
     return { content: [{ type: 'text' as const, text: value }] };
@@ -72,11 +81,12 @@ const databaseSchema = z
 
 /**
  * The MCP server for one assistant: its tools read the company databases as
- * the assistant's own database role.
+ * the assistant's own database role, and ask for changes to them.
  */
 export function createMcpServer(
     assistant: AssistantLogin,
     queries: QueriesRepository,
+    actions: ActionsService,
 ): McpServer {
     const server = new McpServer(
         { name: 'adventure-works', version: '1.0.0' },
@@ -148,6 +158,52 @@ export function createMcpServer(
                         await runQuery(assistant, database, sql, queries),
                     ),
                 );
+            } catch (error) {
+                return failure(error);
+            }
+        },
+    );
+
+    server.registerTool(
+        'request_change',
+        {
+            title: 'Ask for a change to the live records',
+            description: `Asks the user to approve one INSERT, UPDATE, DELETE or MERGE statement on the operational database, and returns the rows it would change, before and after, at most ${RETURNED_ROWS}. The statement runs once the user approves it. Each request changes rows of one table; for several tables, make several requests, and wait for a request to be approved before making one that depends on it.`,
+            inputSchema: z.object({
+                sql: z
+                    .string()
+                    .min(1)
+                    .describe(
+                        'One PostgreSQL statement that changes rows, without RETURNING',
+                    ),
+                reason: z
+                    .string()
+                    .min(1)
+                    .describe(
+                        'What the change does and why, in plain words, for the user who decides on it',
+                    ),
+            }),
+            annotations: { readOnlyHint: false, destructiveHint: false },
+        },
+        async ({ sql, reason }) => {
+            try {
+                const { id, preview } = await actions.request(assistant, {
+                    kind: 'sql',
+                    payload: { sql },
+                    reason,
+                });
+
+                return {
+                    ...text(
+                        JSON.stringify({
+                            request: id,
+                            status: 'waiting for approval',
+                            ...preview,
+                            rows: preview.rows.slice(0, RETURNED_ROWS),
+                        }),
+                    ),
+                    _meta: { [ACTION_ID]: id },
+                };
             } catch (error) {
                 return failure(error);
             }

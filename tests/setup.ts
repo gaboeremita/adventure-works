@@ -2,6 +2,45 @@ import { connect, setting } from '../src/database/connection.ts';
 import { runMigrations } from '../src/database/migrate.ts';
 
 /**
+ * A small company database for the tests, which both company databases point
+ * to, so no test reads or changes the real ones.
+ */
+async function createCompanyDatabase(name: string): Promise<void> {
+    const server = await connect('postgres');
+
+    try {
+        await server.query(
+            `DROP DATABASE IF EXISTS ${server.escapeIdentifier(name)} WITH (FORCE)`,
+        );
+        await server.query(`CREATE DATABASE ${server.escapeIdentifier(name)}`);
+    } finally {
+        await server.end();
+    }
+
+    const company = await connect(name);
+
+    try {
+        await company.query(`
+            CREATE SCHEMA sales;
+            CREATE TABLE sales.salesorderheader (salesorderid serial PRIMARY KEY);
+            CREATE TABLE sales.specialoffer (
+                specialofferid serial PRIMARY KEY,
+                description text NOT NULL,
+                discountpct numeric NOT NULL,
+                modifieddate timestamp NOT NULL DEFAULT now()
+            );
+            CREATE TABLE sales.specialofferproduct (
+                specialofferid integer REFERENCES sales.specialoffer ON DELETE CASCADE,
+                productid integer,
+                PRIMARY KEY (specialofferid, productid)
+            );
+        `);
+    } finally {
+        await company.end();
+    }
+}
+
+/**
  * Points the tests at the test database, brings its schema up to date and
  * empties its tables, before any test file runs. Roles belong to the whole
  * database server, so the database roles of the test database's assistants
@@ -9,7 +48,10 @@ import { runMigrations } from '../src/database/migrate.ts';
  */
 export async function globalSetup(): Promise<void> {
     process.env.DB_MCP_DATABASE = setting('DB_MCP_TEST_DATABASE');
+    process.env.DB_DATABASE = `${process.env.DB_MCP_DATABASE}_company`;
+    process.env.DB_WAREHOUSE_DATABASE = process.env.DB_DATABASE;
 
+    await createCompanyDatabase(process.env.DB_DATABASE);
     await runMigrations();
 
     const database = await connect(process.env.DB_MCP_DATABASE);

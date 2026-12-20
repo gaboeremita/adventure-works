@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { ActionsRepository } from '../actions/actions-repository.ts';
 import { withTransaction } from '../database/connection.ts';
 import { NotFoundError } from '../errors.ts';
 import { encrypt } from '../encryption.ts';
@@ -17,10 +18,12 @@ export type AssistantsService = ReturnType<typeof createAssistantsService>;
 export function createAssistantsService({
     pool,
     assistants,
+    actions,
     roles,
 }: {
     pool: pg.Pool;
     assistants: AssistantsRepository;
+    actions: ActionsRepository;
     roles: DatabaseRoles;
 }) {
     return {
@@ -61,8 +64,8 @@ export function createAssistantsService({
         },
 
         /**
-         * Revokes one of the client's assistants: its token stops working and its
-         * role is dropped. An assistant of another client, an unknown one and one
+         * Revokes one of the client's assistants: its token stops working, its
+         * role is dropped and the changes it is waiting for are canceled. An assistant of another client, an unknown one and one
          * already revoked are all reported as not found.
          */
         async revoke(clientId: string, assistantId: string): Promise<void> {
@@ -76,6 +79,8 @@ export function createAssistantsService({
                 if (!assistant) {
                     throw new NotFoundError('Assistant not found');
                 }
+
+                await actions.cancelWaiting(connection, assistantId);
 
                 if (assistant.databaseRole) {
                     await roles.drop(connection, assistant.databaseRole);

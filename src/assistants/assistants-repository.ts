@@ -70,15 +70,17 @@ export function createAssistantsRepository() {
         },
 
         /**
-         * One of a client's assistants that is not revoked, or nothing.
+         * One of a client's assistants that is not revoked, with its database
+         * login, or nothing.
          */
         async findActive(
             database: Queryable,
             clientId: string,
             assistantId: string,
-        ): Promise<Assistant | undefined> {
-            const result = await database.query<Assistant>(
-                `SELECT id, name, database_role AS "databaseRole", created_at AS "createdAt"
+        ): Promise<AssistantLogin | undefined> {
+            const result = await database.query<AssistantLogin>(
+                `SELECT id, name, database_role AS "databaseRole", database_password AS "databasePassword",
+                        created_at AS "createdAt"
                  FROM assistants
                  WHERE id = $1 AND client_id = $2 AND revoked_at IS NULL`,
                 [assistantId, clientId],

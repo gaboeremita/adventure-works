@@ -63,10 +63,30 @@ Every table and column in both company databases has a description, stored as a 
 
 Client applications manage their assistants through the routes under `/admin`. Every request needs the client's token as a bearer token (`Authorization: Bearer <token>`), and a client can only reach its own assistants.
 
-| Route                          | What it does                                                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /admin/assistants`       | Creates an assistant from `{"name": "..."}` and returns it with its token, shown only this once. Each assistant gets its own PostgreSQL role, which cannot log in |
-| `DELETE /admin/assistants/:id` | Revokes an assistant: its token stops working and its role is dropped                                                                                             |
+| Route                                                  | What it does                                                                                                                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /admin/assistants`                               | Creates an assistant from `{"name": "..."}` and returns it with its token, shown only this once. Each assistant gets its own PostgreSQL role, which the server logs in as to run its queries |
+| `DELETE /admin/assistants/:id`                         | Revokes an assistant: its token stops working, its role is dropped and the changes it is waiting for are canceled                                                                            |
+| `GET /admin/assistants/:id/roles`                      | Lists an assistant's roles                                                                                                                                                                   |
+| `PUT /admin/assistants/:id/roles`                      | Gives an assistant exactly the roles in `{"roleIds": ["..."]}`, at least one                                                                                                                 |
+| `GET /admin/roles`                                     | Lists the roles by id and name                                                                                                                                                               |
+| `GET /admin/roles/:id/permissions`                     | Lists a role's outermost groups of permissions. A group with a `key` is read with `?group=<key>`; any other comes with its contents                                                          |
+| `GET /admin/assistants/:id/actions?ids=1,2`            | Lists those of the given changes the assistant asked for: the reason, the statement, the table, how many rows it inserts, updates and deletes, its status and its `version`                  |
+| `GET /admin/assistants/:id/actions/:actionId/rows`     | Lists the rows a change affects, before and after, 50 at a time from `?offset=`                                                                                                              |
+| `POST /admin/assistants/:id/actions/:actionId/approve` | Approves a change and runs it, with the `{"version": "..."}` that was read. Answers 409 when the change has another version by now                                                           |
+| `POST /admin/assistants/:id/actions/:actionId/deny`    | Denies a change, with the `{"version": "..."}` that was read                                                                                                                                 |
+
+## Changes and approvals
+
+Assistants read the company databases with `describe_schema` and `run_query`, and ask for changes to the operational database with `request_change`. A change runs only once the client approves it:
+
+1. The server runs the statement as the assistant's own PostgreSQL role, records every row it affects before and after, and rolls it back. A statement that affects more rows than it shows, in a second part of itself or through a cascade, is refused.
+2. The change waits as `pending`. The tool's result names it in `_meta`, under `approval/actionId`, for the client to read and decide on.
+3. Once approved, the statement runs again. When it affects exactly the rows that were shown, it is committed and the change is `done`. When the rows have changed since, nothing is committed and the change is `outdated`: it has a new preview and waits for a new decision. When PostgreSQL refuses it, the change is `failed`.
+
+Values made when the statement runs, such as new ids and the current time, are listed as `generated`, since they differ from the ones shown.
+
+A role's permission to insert, update or delete is what lets its assistants ask for that change. Only the owner of the company databases can run `DO` blocks in them, because a `DO` block can turn off the read-only mode that queries run in.
 
 ## Connecting from your machine
 
@@ -91,7 +111,7 @@ Client applications manage their assistants through the routes under `/admin`. E
 | `npm run lint`           | Lints the code with oxlint, including type-aware rules                                                                                                                                                                                                                                                              |
 | `npm run format`         | Formats the code with Prettier                                                                                                                                                                                                                                                                                      |
 | `npm run format:check`   | Reports files that do not match the formatting                                                                                                                                                                                                                                                                      |
-| `npm test`               | Runs the unit and feature tests in `tests` against the `mcp_test` database, after applying its migrations and emptying its tables                                                                                                                                                                                   |
+| `npm test`               | Runs the unit and feature tests in `tests` against the `mcp_test` database, after applying its migrations and emptying its tables, and against a small company database, `mcp_test_company`, that it creates each time                                                                                              |
 | `npm run check`          | Runs the type check, the linter, the formatting check and the tests. CI runs this on every push to `main` and every pull request                                                                                                                                                                                    |
 
 ## Data sources

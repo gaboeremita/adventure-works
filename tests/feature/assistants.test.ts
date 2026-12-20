@@ -17,21 +17,7 @@ await test('assistants', async (t) => {
     const clientToken = (await clients.register('VERA')).token;
     const otherClientToken = (await clients.register('Another app')).token;
 
-    function request(
-        method: string,
-        path: string,
-        token: string | undefined,
-        body?: unknown,
-    ): Promise<Response> {
-        return fetch(app.url(path), {
-            method,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-    }
+    const { request } = app;
 
     async function roleExists(name: string): Promise<boolean> {
         const result = await app.pool.query(

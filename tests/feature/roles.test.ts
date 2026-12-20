@@ -15,21 +15,7 @@ await test('assistant roles', async (t) => {
     const otherClientToken = (await clients.register('Another app')).token;
     const databaseRoles = createDatabaseRoles();
 
-    function request(
-        method: string,
-        path: string,
-        token: string,
-        body?: unknown,
-    ): Promise<Response> {
-        return fetch(app.url(path), {
-            method,
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-            },
-            body: body === undefined ? undefined : JSON.stringify(body),
-        });
-    }
+    const { request } = app;
 
     async function createRole(name: string): Promise<string> {
         const databaseRole = databaseRoles.newName('role');
@@ -113,6 +99,82 @@ await test('assistant roles', async (t) => {
             assert.equal(read.status, 404);
             assert.equal(replace.status, 404);
             assert.deepEqual(await memberOf(assistant.id), ['Test finance']);
+        },
+    );
+
+    await t.test(
+        "a role's permissions are read one group at a time",
+        async () => {
+            await app.pool.query(
+                `WITH created AS (
+                     INSERT INTO database_permissions (database, schema_name, table_name, privilege)
+                     VALUES ('operational', 'sales', 'customer', 'update'),
+                            ('operational', 'sales', 'customer', 'select')
+                     RETURNING id
+                 )
+                 INSERT INTO database_permission_role (role_id, database_permission_id)
+                 SELECT $1, id FROM created`,
+                [sales],
+            );
+            await app.pool.query(
+                `WITH created AS (
+                     INSERT INTO app_permissions (name, description)
+                     VALUES ('calendar.read', 'Read events.') RETURNING id
+                 )
+                 INSERT INTO app_permission_role (role_id, app_permission_id)
+                 SELECT $1, id FROM created`,
+                [sales],
+            );
+            const permissions = (role: string, group = '') =>
+                request(
+                    'GET',
+                    `/admin/roles/${role}/permissions${group}`,
+                    clientToken,
+                );
+
+            assert.deepEqual(await (await permissions(sales)).json(), {
+                groups: [
+                    {
+                        name: 'operational',
+                        groups: [{ name: 'sales', key: 'operational/sales' }],
+                        permissions: [],
+                    },
+                    {
+                        name: 'apps',
+                        groups: [{ name: 'calendar', key: 'apps/calendar' }],
+                        permissions: [],
+                    },
+                ],
+                permissions: [],
+            });
+            assert.deepEqual(
+                await (
+                    await permissions(sales, '?group=operational/sales')
+                ).json(),
+                {
+                    groups: [
+                        {
+                            name: 'customer',
+                            groups: [],
+                            permissions: [{ name: 'read' }, { name: 'update' }],
+                        },
+                    ],
+                    permissions: [],
+                },
+            );
+            assert.deepEqual(
+                await (await permissions(sales, '?group=apps/calendar')).json(),
+                {
+                    groups: [],
+                    permissions: [
+                        { name: 'read', description: 'Read events.' },
+                    ],
+                },
+            );
+            assert.equal(
+                (await permissions(finance, '?group=operational/sales')).status,
+                404,
+            );
         },
     );
 });

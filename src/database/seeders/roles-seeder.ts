@@ -45,7 +45,8 @@ const roleAppPermissions: Record<string, string[]> = {
 };
 
 /**
- * The database permissions of each role.
+ * The database permissions of each role. A permission to insert, update or
+ * delete lets an assistant ask for that change; it runs only once approved.
  */
 const roles: Record<string, Rule[]> = {
     Administrator: [
@@ -54,7 +55,7 @@ const roles: Record<string, Rule[]> = {
     ],
     Analyst: [{ database: 'warehouse', privileges: read }],
     'Executive assistant': [
-        { database: 'operational', privileges: read },
+        { database: 'operational', privileges: write },
         { database: 'warehouse', privileges: read },
     ],
     'Human resources': [
@@ -64,6 +65,12 @@ const roles: Record<string, Rule[]> = {
             privileges: write,
         },
         { database: 'operational', schema: 'person', privileges: write },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: ['salesperson', 'salesterritory', 'salesterritoryhistory'],
+            privileges: read,
+        },
         {
             database: 'warehouse',
             schema: 'public',
@@ -84,6 +91,110 @@ const roles: Record<string, Rule[]> = {
                 'factcurrencyrate',
                 'dimcurrency',
                 'dimdate',
+                'factinternetsales',
+                'factresellersales',
+                'dimproduct',
+                'dimproductsubcategory',
+                'dimproductcategory',
+                'dimsalesterritory',
+            ],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: ['salesorderheader', 'salesorderdetail'],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: [
+                'currencyrate',
+                'currency',
+                'countryregioncurrency',
+                'salestaxrate',
+            ],
+            privileges: ['select', 'insert', 'update'],
+        },
+        {
+            database: 'operational',
+            schema: 'purchasing',
+            tables: ['purchaseorderheader', 'purchaseorderdetail', 'vendor'],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: ['product', 'productcosthistory'],
+            privileges: read,
+        },
+    ],
+    Operations: [
+        { database: 'operational', schema: 'production', privileges: write },
+        { database: 'operational', schema: 'purchasing', privileges: read },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: ['salesorderheader', 'salesorderdetail'],
+            privileges: read,
+        },
+    ],
+    Purchasing: [
+        { database: 'operational', schema: 'purchasing', privileges: write },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: [
+                'product',
+                'unitmeasure',
+                'productinventory',
+                'location',
+                'billofmaterials',
+                'workorder',
+            ],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'person',
+            tables: [
+                'contacttype',
+                'addresstype',
+                'phonenumbertype',
+                'stateprovince',
+                'countryregion',
+            ],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'person',
+            tables: [
+                'businessentity',
+                'businessentityaddress',
+                'businessentitycontact',
+                'person',
+                'emailaddress',
+                'personphone',
+                'address',
+            ],
+            privileges: ['select', 'insert'],
+        },
+    ],
+    Sales: [
+        { database: 'operational', schema: 'sales', privileges: read },
+        { database: 'operational', schema: 'person', privileges: read },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: [
+                'product',
+                'productsubcategory',
+                'productcategory',
+                'productmodel',
+                'productinventory',
+                'productlistpricehistory',
             ],
             privileges: read,
         },
@@ -93,39 +204,31 @@ const roles: Record<string, Rule[]> = {
             tables: [
                 'salesorderheader',
                 'salesorderdetail',
-                'currencyrate',
-                'currency',
-                'countryregioncurrency',
+                'salesorderheadersalesreason',
+                'customer',
+                'store',
+                'salespersonquotahistory',
             ],
-            privileges: read,
-        },
-    ],
-    Operations: [
-        { database: 'operational', schema: 'production', privileges: write },
-        { database: 'operational', schema: 'purchasing', privileges: read },
-    ],
-    Purchasing: [
-        { database: 'operational', schema: 'purchasing', privileges: write },
-        {
-            database: 'operational',
-            schema: 'production',
-            tables: ['product', 'unitmeasure'],
-            privileges: read,
-        },
-    ],
-    Sales: [
-        { database: 'operational', schema: 'sales', privileges: read },
-        { database: 'operational', schema: 'person', privileges: read },
-        {
-            database: 'operational',
-            schema: 'sales',
-            tables: ['salesorderheader', 'salesorderdetail', 'customer'],
             privileges: ['insert', 'update'],
         },
         {
             database: 'operational',
+            schema: 'sales',
+            tables: ['salesorderdetail'],
+            privileges: ['delete'],
+        },
+        {
+            database: 'operational',
             schema: 'person',
-            tables: ['emailaddress', 'personphone'],
+            tables: [
+                'businessentity',
+                'businessentityaddress',
+                'businessentitycontact',
+                'person',
+                'emailaddress',
+                'personphone',
+                'address',
+            ],
             privileges: ['insert', 'update'],
         },
         {
@@ -159,12 +262,35 @@ const roles: Record<string, Rule[]> = {
             tables: ['customer', 'salesorderheader', 'salesorderdetail'],
             privileges: read,
         },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: ['customer', 'salesorderheader'],
+            privileges: ['update'],
+        },
         { database: 'operational', schema: 'person', privileges: read },
         {
             database: 'operational',
             schema: 'person',
-            tables: ['emailaddress', 'personphone'],
+            tables: [
+                'emailaddress',
+                'personphone',
+                'address',
+                'businessentityaddress',
+            ],
             privileges: ['insert', 'update'],
+        },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: ['product', 'productsubcategory', 'productcategory'],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'purchasing',
+            tables: ['shipmethod'],
+            privileges: read,
         },
         {
             database: 'warehouse',
@@ -179,6 +305,7 @@ const roles: Record<string, Rule[]> = {
             schema: 'public',
             tables: [
                 'factsurveyresponse',
+                'factinternetsales',
                 'factinternetsalesreason',
                 'dimpromotion',
                 'dimsalesreason',
@@ -196,6 +323,33 @@ const roles: Record<string, Rule[]> = {
             schema: 'sales',
             tables: ['specialoffer', 'specialofferproduct'],
             privileges: ['select', 'insert', 'update'],
+        },
+        {
+            database: 'operational',
+            schema: 'sales',
+            tables: ['specialofferproduct'],
+            privileges: ['delete'],
+        },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: [
+                'product',
+                'productsubcategory',
+                'productcategory',
+                'productmodel',
+                'productdescription',
+                'productmodelproductdescriptionculture',
+                'culture',
+                'productreview',
+            ],
+            privileges: read,
+        },
+        {
+            database: 'operational',
+            schema: 'production',
+            tables: ['productdescription'],
+            privileges: ['update'],
         },
     ],
 };

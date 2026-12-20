@@ -29,6 +29,9 @@
 -- The schemas pe, hr, pr, pu and sa are removed: they only hold views that
 -- repeat the person, humanresources, production, purchasing and sales tables
 -- under shorter names.
+--
+-- Last, every sequence that numbers new rows continues after the highest id
+-- in its table, since the rows were loaded with their ids.
 
 DROP SCHEMA pe, hr, pr, pu, sa CASCADE;
 
@@ -877,3 +880,15 @@ BEGIN
     );
 END;
 $$;
+
+SELECT format(
+    'SELECT setval(%L, max(%I)) FROM %s',
+    sequence.oid::regclass, owned_column.attname, owned_column.attrelid::regclass
+)
+FROM pg_class AS sequence
+JOIN pg_depend AS dependency ON dependency.objid = sequence.oid
+    AND dependency.classid = 'pg_class'::regclass AND dependency.refclassid = 'pg_class'::regclass
+    AND dependency.deptype = 'a'
+JOIN pg_attribute AS owned_column ON owned_column.attrelid = dependency.refobjid AND owned_column.attnum = dependency.refobjsubid
+WHERE sequence.relkind = 'S'
+\gexec

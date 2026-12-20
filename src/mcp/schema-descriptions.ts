@@ -1,19 +1,29 @@
 import type pg from 'pg';
 import type { CompanyDatabase } from '../database/company-databases.ts';
 
+interface ReadableTable {
+    area: string;
+    name: string;
+    description: string | null;
+    changes: string[];
+}
+
+/**
+ * SQL for the changes the connection's role can ask for in the table c.
+ */
+const ALLOWED_CHANGES = `ARRAY(SELECT change FROM unnest(ARRAY['insert', 'update', 'delete']) AS change
+           WHERE has_table_privilege(c.oid, change))`;
+
 /**
  * The tables and views the connection's role can read, by area (schema).
  */
 async function readableTables(
     connection: pg.Client,
     area?: string,
-): Promise<{ area: string; name: string; description: string | null }[]> {
-    const result = await connection.query<{
-        area: string;
-        name: string;
-        description: string | null;
-    }>(
-        `SELECT n.nspname AS area, c.relname AS name, obj_description(c.oid, 'pg_class') AS description
+): Promise<ReadableTable[]> {
+    const result = await connection.query<ReadableTable>(
+        `SELECT n.nspname AS area, c.relname AS name, obj_description(c.oid, 'pg_class') AS description,
+                ${ALLOWED_CHANGES} AS changes
          FROM pg_class AS c
          JOIN pg_namespace AS n ON n.oid = c.relnamespace
          WHERE c.relkind IN ('r', 'p', 'v', 'm')
@@ -81,8 +91,8 @@ export async function describeArea(
             ? 'You cannot read any table or view in this area.'
             : `Tables and views you can read here:\n${tables
                   .map(
-                      ({ name, description: text }) =>
-                          `- ${name}: ${firstSentence(text)}`,
+                      ({ name, description: text, changes }) =>
+                          `- ${name}${changes.length > 0 ? ` (you can request: ${changes.join(', ')})` : ''}: ${firstSentence(text)}`,
                   )
                   .join('\n')}`;
 
@@ -92,7 +102,8 @@ export async function describeArea(
 /**
  * One table or view, written as area.name (or just the name in the warehouse,
  * whose tables are all in public): its description, its columns with their
- * types and descriptions, and the tables its foreign keys point to. Refused
+ * types, descriptions and what fills them in by themselves, the tables its foreign keys point to, and the
+ * changes the connection's role can ask for. Refused
  * when the connection's role cannot read it, as if it did not exist.
  */
 export async function describeTable(
@@ -106,8 +117,9 @@ export async function describeTable(
     const found = await connection.query<{
         oid: number;
         description: string | null;
+        changes: string[];
     }>(
-        `SELECT c.oid, obj_description(c.oid, 'pg_class') AS description
+        `SELECT c.oid, obj_description(c.oid, 'pg_class') AS description, ${ALLOWED_CHANGES} AS changes
          FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
          WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p', 'v', 'm')
            AND has_table_privilege(c.oid, 'SELECT')`,
@@ -125,11 +137,18 @@ export async function describeTable(
         name: string;
         type: string;
         nullable: boolean;
+        filledIn: string | null;
         description: string | null;
     }>(
         `SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type,
-                NOT a.attnotnull AS nullable, col_description(a.attrelid, a.attnum) AS description
+                NOT a.attnotnull AS nullable, col_description(a.attrelid, a.attnum) AS description,
+                CASE
+                    WHEN a.attgenerated <> '' THEN 'calculated by the database'
+                    WHEN a.attidentity <> '' OR pg_get_expr(d.adbin, d.adrelid) LIKE 'nextval(%' THEN 'numbered by the database'
+                    ELSE 'default ' || pg_get_expr(d.adbin, d.adrelid)
+                END AS "filledIn"
          FROM pg_attribute AS a
+         LEFT JOIN pg_attrdef AS d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
          WHERE a.attrelid = $1 AND a.attnum > 0 AND NOT a.attisdropped
          ORDER BY a.attnum`,
         [relation.oid],
@@ -146,11 +165,14 @@ export async function describeTable(
         `Columns:\n${columns.rows
             .map(
                 (column) =>
-                    `- ${column.name} ${column.type}${column.nullable ? '' : ' not null'}${column.description ? `: ${column.description}` : ''}`,
+                    `- ${column.name} ${column.type}${column.nullable ? '' : ' not null'}${column.filledIn ? `, ${column.filledIn}` : ''}${column.description ? `: ${column.description}` : ''}`,
             )
             .join('\n')}`,
         keys.rows.length > 0
             ? `Keys:\n${keys.rows.map(({ definition }) => `- ${definition}`).join('\n')}`
+            : '',
+        relation.changes.length > 0
+            ? `You can request: ${relation.changes.join(', ')}`
             : '',
     ]
         .filter(Boolean)
