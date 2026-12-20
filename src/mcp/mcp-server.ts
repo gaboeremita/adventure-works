@@ -147,7 +147,12 @@ export function createMcpServer(
             description: `Runs one read-only SQL statement on a company database and returns its columns and at most ${RETURNED_ROWS} rows, with the full row count and whether the rows were cut off.`,
             inputSchema: z.object({
                 database: databaseSchema,
-                sql: z.string().min(1).describe('One PostgreSQL statement'),
+                sql: z
+                    .string()
+                    .min(1)
+                    .describe(
+                        "One PostgreSQL statement. Write the end of a date range with the date first, as in orderdate >= '2025-01-01' AND '2026-01-01' > orderdate",
+                    ),
             }),
             annotations: { readOnlyHint: true },
         },
