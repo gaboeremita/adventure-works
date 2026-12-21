@@ -6,7 +6,9 @@ import {
     type CompanyDatabase,
     companyDatabases,
 } from '../database/company-databases.ts';
+import { UnauthorizedError } from '../errors.ts';
 import { connectAsAssistant } from './assistant-connection.ts';
+import { assistantAdministration } from './assistant-administration.ts';
 import type { QueriesRepository } from './queries-repository.ts';
 import { RETURNED_ROWS, runQuery } from './run-query.ts';
 import {
@@ -81,17 +83,44 @@ const databaseSchema = z
 
 /**
  * The MCP server for one assistant: its tools read the company databases as
- * the assistant's own database role, and ask for changes to them.
+ * the assistant's own database role, and ask for changes to them. Without an
+ * assistant, it is the server as a client application sees it: it lists the
+ * same tools, and refuses every call to them.
  */
 export function createMcpServer(
-    assistant: AssistantLogin,
+    assistant: AssistantLogin | null,
     queries: QueriesRepository,
     actions: ActionsService,
 ): McpServer {
     const server = new McpServer(
         { name: 'adventure-works', version: '1.0.0' },
-        { instructions: INSTRUCTIONS },
+        {
+            instructions: INSTRUCTIONS,
+            capabilities: { tools: {} },
+            extensions: [assistantAdministration],
+        },
     );
+
+    function asAssistant<Input>(
+        run: (
+            caller: AssistantLogin,
+            input: Input,
+        ) => Promise<ReturnType<typeof text>>,
+    ) {
+        return async (input: Input) => {
+            try {
+                if (!assistant) {
+                    throw new UnauthorizedError(
+                        'Only an assistant can use this tool, with its own token',
+                    );
+                }
+
+                return await run(assistant, input);
+            } catch (error) {
+                return failure(error);
+            }
+        };
+    }
 
     server.registerTool(
         'describe_schema',
@@ -110,34 +139,23 @@ export function createMcpServer(
             }),
             annotations: { readOnlyHint: true },
         },
-        async ({ database, area, tables }) => {
+        asAssistant(async (caller, { database, area, tables }) => {
+            const connection = await connectAsAssistant(caller, database);
+
             try {
-                const connection = await connectAsAssistant(
-                    assistant,
-                    database,
-                );
-
-                try {
-                    if (tables) {
-                        return await describeTables(
-                            connection,
-                            database,
-                            tables,
-                        );
-                    }
-
-                    return text(
-                        area
-                            ? await describeArea(connection, area)
-                            : await describeDatabase(connection),
-                    );
-                } finally {
-                    await connection.end();
+                if (tables) {
+                    return await describeTables(connection, database, tables);
                 }
-            } catch (error) {
-                return failure(error);
+
+                return text(
+                    area
+                        ? await describeArea(connection, area)
+                        : await describeDatabase(connection),
+                );
+            } finally {
+                await connection.end();
             }
-        },
+        }),
     );
 
     server.registerTool(
@@ -156,17 +174,11 @@ export function createMcpServer(
             }),
             annotations: { readOnlyHint: true },
         },
-        async ({ database, sql }) => {
-            try {
-                return text(
-                    JSON.stringify(
-                        await runQuery(assistant, database, sql, queries),
-                    ),
-                );
-            } catch (error) {
-                return failure(error);
-            }
-        },
+        asAssistant(async (caller, { database, sql }) =>
+            text(
+                JSON.stringify(await runQuery(caller, database, sql, queries)),
+            ),
+        ),
     );
 
     server.registerTool(
@@ -190,29 +202,25 @@ export function createMcpServer(
             }),
             annotations: { readOnlyHint: false, destructiveHint: false },
         },
-        async ({ sql, reason }) => {
-            try {
-                const { id, preview } = await actions.request(assistant, {
-                    kind: 'sql',
-                    payload: { sql },
-                    reason,
-                });
+        asAssistant(async (caller, { sql, reason }) => {
+            const { id, preview } = await actions.request(caller, {
+                kind: 'sql',
+                payload: { sql },
+                reason,
+            });
 
-                return {
-                    ...text(
-                        JSON.stringify({
-                            request: id,
-                            status: 'waiting for approval',
-                            ...preview,
-                            rows: preview.rows.slice(0, RETURNED_ROWS),
-                        }),
-                    ),
-                    _meta: { [ACTION_ID]: id },
-                };
-            } catch (error) {
-                return failure(error);
-            }
-        },
+            return {
+                ...text(
+                    JSON.stringify({
+                        request: id,
+                        status: 'waiting for approval',
+                        ...preview,
+                        rows: preview.rows.slice(0, RETURNED_ROWS),
+                    }),
+                ),
+                _meta: { [ACTION_ID]: id },
+            };
+        }),
     );
 
     return server;

@@ -14,8 +14,9 @@ import { createClientsRepository } from './clients/clients-repository.ts';
 import { createClientsService } from './clients/clients-service.ts';
 import { createDatabaseRoles } from './database/database-roles.ts';
 import { authenticateClient } from './middleware/authenticate-client.ts';
-import { authenticateAssistant } from './middleware/authenticate-assistant.ts';
+import { authenticateMcpCaller } from './middleware/authenticate-mcp-caller.ts';
 import { handleErrors } from './middleware/handle-errors.ts';
+import { ADMIN_PATH } from './mcp/assistant-administration.ts';
 import { createMcpRouter } from './mcp/mcp-routes.ts';
 import { createQueriesRepository } from './mcp/queries-repository.ts';
 import { createRolePermissionsRepository } from './roles/role-permissions-repository.ts';
@@ -69,7 +70,7 @@ export function createApp({ pool }: { pool: pg.Pool }): Express {
     });
 
     app.use(
-        '/admin',
+        ADMIN_PATH,
         authenticateClient(clients),
         createAssistantsRouter(createAssistantsHandlers(assistants)),
         createRolesRouter(createRolesHandlers(roles, rolePermissions)),
@@ -78,7 +79,7 @@ export function createApp({ pool }: { pool: pg.Pool }): Express {
 
     app.use(
         '/mcp',
-        authenticateAssistant(pool, assistantsRepository),
+        authenticateMcpCaller(pool, assistantsRepository, clients),
         createMcpRouter(createQueriesRepository(pool), actions),
     );
 

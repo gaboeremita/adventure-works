@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { ClientsService } from '../clients/clients-service.ts';
 import { UnauthorizedError } from '../errors.ts';
+import { bearerToken } from './bearer-token.ts';
 
 /**
  * Requires a client token as a bearer token and makes the client available to
@@ -8,9 +9,9 @@ import { UnauthorizedError } from '../errors.ts';
  */
 export function authenticateClient(clients: ClientsService): RequestHandler {
     return async (request, response, next) => {
-        const [scheme, token] = request.get('Authorization')?.split(' ') ?? [];
+        const token = bearerToken(request);
 
-        if (scheme?.toLowerCase() !== 'bearer' || !token) {
+        if (!token) {
             throw new UnauthorizedError('A client token is required');
         }
 

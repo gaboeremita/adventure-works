@@ -63,6 +63,15 @@ Every table and column in both company databases has a description, stored as a 
 
 `knowledge` holds twelve Markdown documents about the company: its organization, strategy, policies, KPI definitions and glossary. The server doesn't serve them. They are for importing into the knowledge base of the application the assistants run in.
 
+## The MCP endpoint
+
+`/mcp` answers with an assistant's token or a client's token, as a bearer token.
+
+- **With an assistant's token**, it serves the tools that read the company databases as that assistant, and the tool that asks for changes.
+- **With a client's token**, it lists the same tools, but refuses every call to them, since only assistants can use them. A client connects this way to learn what the server offers.
+
+Either way, the server declares the extension `vera/assistant-administration` in its capabilities, with `{"path": "/admin"}`. It tells a client that this server creates its assistants, gives them roles and waits for the user's approval of their changes, through the admin API at that path.
+
 ## Admin API
 
 Client applications manage their assistants through the routes under `/admin`. Every request needs the client's token as a bearer token (`Authorization: Bearer <token>`), and a client can only reach its own assistants.

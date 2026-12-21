@@ -5,8 +5,9 @@ import type { QueriesRepository } from './queries-repository.ts';
 import { createMcpServer } from './mcp-server.ts';
 
 /**
- * The MCP endpoint, mounted at /mcp behind assistant authentication. It keeps
- * no sessions: each request gets a server for the authenticated assistant.
+ * The MCP endpoint, mounted at /mcp behind assistant or client
+ * authentication. It keeps no sessions: each request gets a server for the
+ * authenticated assistant, or for a client one whose tools it can only see.
  */
 export function createMcpRouter(
     queries: QueriesRepository,
@@ -16,7 +17,7 @@ export function createMcpRouter(
 
     router.post('/', async (request, response) => {
         const server = createMcpServer(
-            response.locals.assistant,
+            'assistant' in response.locals ? response.locals.assistant : null,
             queries,
             actions,
         );
