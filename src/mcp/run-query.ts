@@ -5,7 +5,7 @@ import { connectAsAssistant } from './assistant-connection.ts';
 import type { QueriesRepository } from './queries-repository.ts';
 
 /**
- * How many rows of a result go back to the assistant.
+ * How many rows of a result go back when the assistant doesn't say.
  */
 export const RETURNED_ROWS = 200;
 
@@ -19,7 +19,7 @@ export interface QueryResult {
 /**
  * Runs one SQL statement as the assistant's own database role, read-only, and
  * logs it. The statement is sent as a prepared statement, so it is exactly one
- * statement. At most RETURNED_ROWS rows come back; `truncated` says when the
+ * statement. At most `returnedRows` rows come back; `truncated` says when the
  * result had more, and `rowCount` how many it had.
  */
 export async function runQuery(
@@ -27,6 +27,7 @@ export async function runQuery(
     database: CompanyDatabase,
     sql: string,
     queries: QueriesRepository,
+    returnedRows: number = RETURNED_ROWS,
 ): Promise<QueryResult> {
     const started = performance.now();
     let rowCount: number | null = null;
@@ -44,9 +45,9 @@ export async function runQuery(
 
             return {
                 columns: result.fields.map(({ name }) => name),
-                rows: result.rows.slice(0, RETURNED_ROWS),
+                rows: result.rows.slice(0, returnedRows),
                 rowCount,
-                truncated: result.rows.length > RETURNED_ROWS,
+                truncated: result.rows.length > returnedRows,
             };
         } finally {
             await connection.end();

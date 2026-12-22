@@ -3,7 +3,15 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type pg from 'pg';
 import { createApp } from '../../src/app.ts';
+import type { Company } from '../../src/company.ts';
 import { createPool, setting } from '../../src/database/connection.ts';
+
+const testCompany: Company = {
+    name: 'test-company',
+    introduction: 'A small company for the tests.',
+    roles: {},
+    restrictedTables: [],
+};
 
 export interface ToolResult {
     isError?: boolean;
@@ -36,7 +44,10 @@ export interface TestApp {
  */
 export async function startTestApp(): Promise<TestApp> {
     const pool = createPool(setting('DB_MCP_DATABASE'));
-    const server: Server = createApp({ pool }).listen(0, '127.0.0.1');
+    const server: Server = createApp({ pool, company: testCompany }).listen(
+        0,
+        '127.0.0.1',
+    );
     await new Promise((resolve) => server.once('listening', resolve));
     const { port } = server.address() as AddressInfo;
 

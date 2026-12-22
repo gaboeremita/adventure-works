@@ -134,6 +134,21 @@ await test('actions', async (t) => {
     const versionOf = async (id: string) => (await read(id))!.version;
 
     await t.test(
+        'the map of a database lists the tables the assistant can read',
+        async () => {
+            const result = await app.callTool(
+                assistant.token,
+                'describe_schema',
+                { database: 'operational' },
+            );
+            const map = result.content[0]!.text;
+
+            assert.match(map, /^- sales: specialoffer, specialofferproduct$/m);
+            assert.doesNotMatch(map, /humanresources/);
+        },
+    );
+
+    await t.test(
         'the description of a table says which columns the database fills in',
         async () => {
             const result = await app.callTool(

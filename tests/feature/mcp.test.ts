@@ -39,18 +39,25 @@ await test('mcp', async (t) => {
             { Accept: 'application/json, text/event-stream' },
         );
         const body = (await response.json()) as {
-            result: { capabilities: Record<string, unknown> };
+            result: {
+                capabilities: Record<string, unknown>;
+                instructions: string;
+            };
         };
 
-        return body.result.capabilities;
+        return body.result;
     }
 
     await t.test(
         'a client sees the tools assistants are offered, but cannot use them',
         async () => {
-            const { tools, extensions } = await initialize(clientToken);
+            const {
+                capabilities: { tools, extensions },
+                instructions,
+            } = await initialize(clientToken);
 
             assert.ok(tools);
+            assert.doesNotMatch(instructions, /^# warehouse/m);
             assert.deepEqual(extensions, {
                 'vera/assistant-administration': { path: '/admin' },
             });
@@ -84,9 +91,15 @@ await test('mcp', async (t) => {
     await t.test(
         'an assistant sees the tools and how assistants are managed',
         async () => {
-            const capabilities = await initialize(assistant.token);
+            const { capabilities, instructions } = await initialize(
+                assistant.token,
+            );
 
             assert.ok(capabilities.tools);
+            assert.match(
+                instructions,
+                /^# warehouse\n\n[^#]*You cannot read any table or view in this database\./m,
+            );
             assert.deepEqual(capabilities.extensions, {
                 'vera/assistant-administration': { path: '/admin' },
             });
@@ -124,5 +137,26 @@ await test('mcp', async (t) => {
 
         assert.equal(result.isError, true);
         assert.match(result.content[0]!.text, /read-only transaction/);
+    });
+
+    await t.test('a query returns every row when asked for them', async () => {
+        const sql = 'SELECT number FROM generate_series(1, 300) AS number';
+        const [usual, all] = await Promise.all(
+            [{}, { rows: 1000 }].map(async (more) => {
+                const result = await app.callTool(
+                    assistant.token,
+                    'run_query',
+                    { database: 'operational', sql, ...more },
+                );
+
+                return JSON.parse(result.content[0]!.text) as {
+                    rows: unknown[];
+                    truncated: boolean;
+                };
+            }),
+        );
+
+        assert.deepEqual([usual!.rows.length, usual!.truncated], [200, true]);
+        assert.deepEqual([all!.rows.length, all!.truncated], [300, false]);
     });
 });

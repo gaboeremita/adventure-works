@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import type pg from 'pg';
 import { z } from 'zod';
 import type { ActionsService } from '../actions/actions-service.ts';
 import type { AssistantLogin } from '../assistants/assistants-repository.ts';
@@ -6,6 +7,7 @@ import {
     type CompanyDatabase,
     companyDatabases,
 } from '../database/company-databases.ts';
+import type { Company } from '../company.ts';
 import { UnauthorizedError } from '../errors.ts';
 import { connectAsAssistant } from './assistant-connection.ts';
 import { assistantAdministration } from './assistant-administration.ts';
@@ -17,17 +19,39 @@ import {
     describeTable,
 } from './schema-descriptions.ts';
 
-const INSTRUCTIONS = `Adventure Works Cycles makes bicycles, parts, clothing and accessories, and sells them online to individual customers and through resellers (bike shops) in North America, Europe and Australia.
+/**
+ * How to use the server, after the company introduces itself, with the map of
+ * the tables the assistant can read.
+ */
+export async function instructionsFor(
+    company: Company,
+    assistant: AssistantLogin | null,
+): Promise<string> {
+    const maps = assistant
+        ? await Promise.all(
+              companyDatabases.map(
+                  async (database) =>
+                      `# ${database}\n\n${await onDatabase(assistant, database, describeDatabase)}`,
+              ),
+          )
+        : [];
+
+    return [howToUse(company), ...maps].join('\n\n');
+}
+
+function howToUse(company: Company): string {
+    return `${company.introduction}
 
 Its data is in two PostgreSQL databases:
 - operational: the live records, up to the minute. Use it for single orders, customers, products or people, and for anything that happened today.
 - warehouse: history for analysis, rebuilt every night from the operational database. Use it for totals, trends and comparisons over months or years.
 
-Before querying a subject, call describe_schema: first with only the database for its map, then with an area for that area's tables, then with the tables you need for their columns and keys, all in one call. It only shows what you are allowed to read.
+The tables of each database that you are allowed to read are listed below. Before querying a subject, call describe_schema with all the tables you need, together, for their columns and keys. With an area it tells how that area's tables join and what to watch out for.
 
-run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows. Aggregate in SQL rather than fetching many rows. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.
+run_query runs one read-only SQL statement as you, in PostgreSQL's dialect, and returns at most ${RETURNED_ROWS} rows unless you ask for more with rows. Aggregate in SQL when you read the result yourself, and ask for every row when a program reads it. A statement is stopped after 60 seconds. When PostgreSQL refuses a table, you do not have access to it.
 
 request_change is how a change reaches the user: it previews the change, shows it to them to approve or deny, and runs it once they approve. A change you only describe in your reply never reaches them. describe_schema says which changes you can ask for in each table. Read the rows first, then request exactly the change the user wants. Check every value in the result, and only then tell the user what waits for their decision, which you hear in a later message.`;
+}
 
 /**
  * Where a result of request_change names the action it made, for the client:
@@ -46,13 +70,27 @@ function failure(error: unknown) {
     };
 }
 
+async function onDatabase<Result>(
+    assistant: AssistantLogin,
+    database: CompanyDatabase,
+    run: (connection: pg.Client) => Promise<Result>,
+): Promise<Result> {
+    const connection = await connectAsAssistant(assistant, database);
+
+    try {
+        return await run(connection);
+    } finally {
+        await connection.end();
+    }
+}
+
 /**
  * Describes every table asked for. A table that cannot be described is
  * answered with its error in its place; the result is an error only when
  * none could be described.
  */
 async function describeTables(
-    connection: Parameters<typeof describeTable>[0],
+    connection: pg.Client,
     database: CompanyDatabase,
     tables: string[],
 ) {
@@ -88,14 +126,16 @@ const databaseSchema = z
  * same tools, and refuses every call to them.
  */
 export function createMcpServer(
+    company: Company,
+    instructions: string,
     assistant: AssistantLogin | null,
     queries: QueriesRepository,
     actions: ActionsService,
 ): McpServer {
     const server = new McpServer(
-        { name: 'adventure-works', version: '1.0.0' },
+        { name: company.name, version: '1.0.0' },
         {
-            instructions: INSTRUCTIONS,
+            instructions,
             capabilities: { tools: {} },
             extensions: [assistantAdministration],
         },
@@ -127,7 +167,7 @@ export function createMcpServer(
         {
             title: 'Describe the company data',
             description:
-                'Describes a company database at three levels: with only the database, its map; with an area (such as sales or humanresources), that area and the tables you can read in it; with tables (area.table), the columns and keys of each, so ask for every table you need in one call.',
+                'Describes a company database at three levels: with only the database, what it holds and the tables you can read, by area; with an area, how its tables join and what each one is; with tables (area.table), the columns and keys of each, so ask for every table you need in one call.',
             inputSchema: z.object({
                 database: databaseSchema,
                 area: z.string().optional().describe('An area (schema) name'),
@@ -139,12 +179,10 @@ export function createMcpServer(
             }),
             annotations: { readOnlyHint: true },
         },
-        asAssistant(async (caller, { database, area, tables }) => {
-            const connection = await connectAsAssistant(caller, database);
-
-            try {
+        asAssistant(async (caller, { database, area, tables }) =>
+            onDatabase(caller, database, async (connection) => {
                 if (tables) {
-                    return await describeTables(connection, database, tables);
+                    return describeTables(connection, database, tables);
                 }
 
                 return text(
@@ -152,31 +190,38 @@ export function createMcpServer(
                         ? await describeArea(connection, area)
                         : await describeDatabase(connection),
                 );
-            } finally {
-                await connection.end();
-            }
-        }),
+            }),
+        ),
     );
 
     server.registerTool(
         'run_query',
         {
             title: 'Query the company data',
-            description: `Runs one read-only SQL statement on a company database and returns its columns and at most ${RETURNED_ROWS} rows, with the full row count and whether the rows were cut off.`,
+            description: `Runs one read-only SQL statement on a company database and returns its columns and rows, ${RETURNED_ROWS} at most unless you ask for more, with the full row count and whether the rows were cut off.`,
             inputSchema: z.object({
                 database: databaseSchema,
                 sql: z
                     .string()
                     .min(1)
                     .describe(
-                        "One PostgreSQL statement. Write the end of a date range with the date first, as in orderdate >= '2025-01-01' AND '2026-01-01' > orderdate",
+                        "One PostgreSQL statement. Write AS before every column alias, because names such as month and year are keywords. Write the end of a date range with the date first, as in orderdate >= '2025-01-01' AND '2026-01-01' > orderdate",
+                    ),
+                rows: z
+                    .int()
+                    .positive()
+                    .optional()
+                    .describe(
+                        'The most rows to return, such as 100000 for a program that needs all of them',
                     ),
             }),
             annotations: { readOnlyHint: true },
         },
-        asAssistant(async (caller, { database, sql }) =>
+        asAssistant(async (caller, { database, sql, rows }) =>
             text(
-                JSON.stringify(await runQuery(caller, database, sql, queries)),
+                JSON.stringify(
+                    await runQuery(caller, database, sql, queries, rows),
+                ),
             ),
         ),
     );

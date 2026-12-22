@@ -1,8 +1,10 @@
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import { isInitializeRequest } from '@modelcontextprotocol/server';
 import { Router } from 'express';
 import type { ActionsService } from '../actions/actions-service.ts';
+import type { Company } from '../company.ts';
 import type { QueriesRepository } from './queries-repository.ts';
-import { createMcpServer } from './mcp-server.ts';
+import { createMcpServer, instructionsFor } from './mcp-server.ts';
 
 /**
  * The MCP endpoint, mounted at /mcp behind assistant or client
@@ -10,14 +12,23 @@ import { createMcpServer } from './mcp-server.ts';
  * authenticated assistant, or for a client one whose tools it can only see.
  */
 export function createMcpRouter(
+    company: Company,
     queries: QueriesRepository,
     actions: ActionsService,
 ): Router {
     const router = Router();
 
     router.post('/', async (request, response) => {
+        const assistant =
+            'assistant' in response.locals ? response.locals.assistant : null;
+        // Clients read the instructions only when they connect.
+        const instructions = isInitializeRequest(request.body)
+            ? await instructionsFor(company, assistant)
+            : '';
         const server = createMcpServer(
-            'assistant' in response.locals ? response.locals.assistant : null,
+            company,
+            instructions,
+            assistant,
             queries,
             actions,
         );

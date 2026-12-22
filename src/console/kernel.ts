@@ -1,5 +1,6 @@
 import { Cron } from 'croner';
 import { createClientCommand } from './commands/create-client.ts';
+import { createDatabases } from './commands/create-databases.ts';
 import { loadWarehouse } from './commands/load-warehouse.ts';
 import { migrateCommand } from './commands/migrate.ts';
 import { seedCommand } from './commands/seed.ts';
@@ -9,6 +10,7 @@ import { seedCommand } from './commands/seed.ts';
  * followed by its arguments.
  */
 export const commands: Record<string, (args: string[]) => Promise<void>> = {
+    'create-databases': createDatabases,
     'load-warehouse': loadWarehouse,
     'create-client': createClientCommand,
     migrate: migrateCommand,

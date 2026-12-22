@@ -42,30 +42,29 @@ function firstSentence(text: string | null): string {
 }
 
 /**
- * The map of a company database: its own description and how many tables and
- * views of each area the connection's role can read.
+ * The map of a company database: its own description, and the names of the
+ * tables and views the connection's role can read, by area.
  */
 export async function describeDatabase(connection: pg.Client): Promise<string> {
     const description = await connection.query<{ description: string | null }>(
         `SELECT shobj_description(oid, 'pg_database') AS description
          FROM pg_database WHERE datname = current_database()`,
     );
-    const counts = new Map<string, number>();
-
-    for (const table of await readableTables(connection)) {
-        counts.set(table.area, (counts.get(table.area) ?? 0) + 1);
-    }
-
+    const areas = Map.groupBy(
+        await readableTables(connection),
+        ({ area }) => area,
+    );
     const access =
-        counts.size === 0
+        areas.size === 0
             ? 'You cannot read any table or view in this database.'
-            : `Areas you can read, with how many tables and views in each:\n${[
-                  ...counts,
-              ]
-                  .map(([area, count]) => `- ${area}: ${count}`)
+            : `The tables and views you can read, by area:\n${[...areas]
+                  .map(
+                      ([area, tables]) =>
+                          `- ${area}: ${tables.map(({ name }) => name).join(', ')}`,
+                  )
                   .join('\n')}`;
 
-    return `${description.rows[0]?.description?.trim() ?? ''}\n\n${access}`;
+    return `${description.rows[0]?.description?.trim() ?? ''}\n\n${access}`.trim();
 }
 
 /**
@@ -129,7 +128,7 @@ export async function describeTable(
 
     if (!relation) {
         throw new Error(
-            `There is no table or view ${table} that you can read. Name it as area.table, such as sales.salesorderheader.`,
+            `There is no table or view ${table} that you can read. Name it as area.table, as describe_schema lists it.`,
         );
     }
 

@@ -12,6 +12,7 @@ import { createAssistantsRouter } from './assistants/assistants-routes.ts';
 import { createAssistantsService } from './assistants/assistants-service.ts';
 import { createClientsRepository } from './clients/clients-repository.ts';
 import { createClientsService } from './clients/clients-service.ts';
+import type { Company } from './company.ts';
 import { createDatabaseRoles } from './database/database-roles.ts';
 import { authenticateClient } from './middleware/authenticate-client.ts';
 import { authenticateMcpCaller } from './middleware/authenticate-mcp-caller.ts';
@@ -28,9 +29,15 @@ import { createRolesService } from './roles/roles-service.ts';
 
 /**
  * Builds the Express app and everything it depends on, without starting it.
- * `pool` connects to the MCP server database.
+ * `pool` connects to the MCP server database, and `company` is the one served.
  */
-export function createApp({ pool }: { pool: pg.Pool }): Express {
+export function createApp({
+    pool,
+    company,
+}: {
+    pool: pg.Pool;
+    company: Company;
+}): Express {
     const clients = createClientsService({
         clients: createClientsRepository(pool),
     });
@@ -80,7 +87,7 @@ export function createApp({ pool }: { pool: pg.Pool }): Express {
     app.use(
         '/mcp',
         authenticateMcpCaller(pool, assistantsRepository, clients),
-        createMcpRouter(createQueriesRepository(pool), actions),
+        createMcpRouter(company, createQueriesRepository(pool), actions),
     );
 
     app.use(handleErrors);

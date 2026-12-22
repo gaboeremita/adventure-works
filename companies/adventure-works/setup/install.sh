@@ -13,10 +13,6 @@
 # Warehouse files (WAREHOUSE_DATA_DIR): downloads Microsoft's AdventureWorksDW
 # files and saves the ones the warehouse uses, replacing any saved before. The
 # app's load-warehouse command reads them from the database server.
-#
-# MCP server databases (MCP_DATABASE, and MCP_TEST_DATABASE for the tests):
-# each is created if it does not exist, and otherwise left as it is. The
-# server's migrations create their tables.
 
 set -euo pipefail
 
@@ -92,12 +88,5 @@ cp DimCurrency.csv DimAccount.csv DimOrganization.csv DimDepartmentGroup.csv Dim
     FactFinance.csv FactCallCenter.csv FactSurveyResponse.csv InternetSalesDates.csv \
     "$WAREHOUSE_DATA_DIR"
 chmod a+r "$WAREHOUSE_DATA_DIR"/*
-
-for database in "$MCP_DATABASE" "$MCP_TEST_DATABASE"; do
-    if [ -z "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${database}'")" ]; then
-        echo "Creating the ${database} database"
-        psql -d postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"${database}\""
-    fi
-done
 
 echo "AdventureWorks is installed in ${PGDATABASE}"
