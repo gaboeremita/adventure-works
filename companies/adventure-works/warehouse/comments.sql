@@ -5,7 +5,7 @@ BEGIN
     EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), $guide$
 Data warehouse of Adventure Works Cycles, a bicycle manufacturer that sells online to individual customers and through resellers (bike shops) in North America, Europe and Australia.
 
-What it is for: history for analysis. Use it for totals, trends and comparisons over time: sales by period, territory, product or customer group; finance actuals against budget and forecast; quotas; call centre and survey results. It is read-only.
+What it is for: history for analysis. Use it for totals, trends and comparisons over time: sales by period, territory, product or customer group; finance actuals against budget and forecast; quotas; work orders, purchases and stock; call centre and survey results. It is read-only.
 
 For specific live records, current status and any change, use the operational database instead. This warehouse is rebuilt from it every night at 02:00 (UTC), so changes made there since then do not appear here yet.
 
@@ -24,6 +24,7 @@ Map of the tables:
 - Products: dimproduct -> dimproductsubcategory -> dimproductcategory.
 - Why online customers bought: factinternetsalesreason (with dimsalesreason), on salesordernumber and salesorderlinenumber.
 - Quotas: factsalesquota, one row per salesperson (employeekey) and quarter. Compare with factresellersales for the same employeekey and quarter.
+- Operations: factworkorder (what the company makes), factpurchaseorder (what it buys; vendorkey -> dimvendor) and factproductinventory (what it has in stock). They join dimproduct, and dimdate through enddatekey, orderdatekey and datekey. For the steps of a work order, the parts of a product and the stock by location, use production.workorderrouting, production.billofmaterials and production.productinventory in the operational database.
 - Finance: factfinance with dimaccount (a tree of accounts), dimorganization (a tree of organisations, each with its currency), dimdepartmentgroup, dimscenario (Actual, Budget, Forecast) and dimdate. Organisations match sales territories by name: the five US divisions are the five US territories, Canadian Division is Canada, and France, Germany, Australia and United Kingdom are those countries.
 - Customers, resellers and places: dimcustomer and dimreseller -> dimgeography -> dimsalesterritory.
 - People: dimemployee, with parentemployeekey for the reporting line and salespersonflag for salespeople.
@@ -33,7 +34,7 @@ Map of the tables:
 
 Unrelated tables: finance has no customers, products or salespeople, and the call centre has no link to orders or customers. Compare them with sales only by date, or by organisation and territory as above.
 
-Matching rows in the operational database: customerkey = sales.customer.customerid, resellerkey = sales.store.businessentityid, employeekey = humanresources.employee.businessentityid, productkey = production.product.productid, and salesordernumber = 'SO' followed by sales.salesorderheader.salesorderid. salesorderlinenumber is the line's position within its order.
+Matching rows in the operational database: customerkey = sales.customer.customerid, resellerkey = sales.store.businessentityid, employeekey = humanresources.employee.businessentityid, productkey = production.product.productid, vendorkey = purchasing.vendor.businessentityid, workorderkey = production.workorder.workorderid, purchaseorderkey = purchasing.purchaseorderheader.purchaseorderid, and salesordernumber = 'SO' followed by sales.salesorderheader.salesorderid. salesorderlinenumber is the line's position within its order.
 $guide$);
 END;
 $$;
@@ -99,7 +100,7 @@ COMMENT ON COLUMN dimproduct.englishdescription IS 'Product model description in
 COMMENT ON COLUMN dimproduct.productline IS 'Riding style a product is meant for: R = road, M = mountain, T = touring, S = standard (general use). It is also set on frames, wheels, clothing and other parts, so it does not mean the product is a bike. To find bikes, filter to the Bikes category; a bike''s type is its subcategory: Road Bikes, Mountain Bikes or Touring Bikes.';
 COMMENT ON COLUMN dimproduct.class IS 'Quality level: H = high, M = medium, L = low.';
 COMMENT ON COLUMN dimproduct.style IS 'W = women''s, M = men''s, U = universal.';
-COMMENT ON COLUMN dimproduct.standardcost IS 'Current standard cost to make or buy one unit, in US dollars. Sales facts carry the cost on the order date.';
+COMMENT ON COLUMN dimproduct.standardcost IS 'Current standard cost to make or buy one unit, in US dollars. It is 0 for 200 parts, whose cost is unknown. Sales facts carry the cost on the order date.';
 COMMENT ON COLUMN dimproduct.listprice IS 'Current selling price of one unit, in US dollars.';
 COMMENT ON COLUMN dimproduct.finishedgoodsflag IS 'true if the product is sold; false for parts used in manufacturing.';
 COMMENT ON COLUMN dimproduct.safetystocklevel IS 'Minimum stock to keep.';
@@ -197,6 +198,37 @@ COMMENT ON TABLE dimorganization IS 'The company''s organisations as a tree: the
 COMMENT ON COLUMN dimorganization.percentageofownership IS 'Share of the organisation the company owns, as a fraction (1 = fully owned).';
 COMMENT ON COLUMN dimorganization.currencykey IS 'Currency the organisation''s finance amounts are in.';
 COMMENT ON TABLE dimdepartmentgroup IS 'Department groups that finance amounts are booked to. Trade sales and cost of sales are booked to Research and Development.';
+
+-- Operations
+
+COMMENT ON TABLE dimvendor IS 'Companies that parts, accessories and clothing are bought from.';
+COMMENT ON COLUMN dimvendor.vendorkey IS 'BusinessEntityID of the vendor in the operational database.';
+COMMENT ON COLUMN dimvendor.creditrating IS '1 = superior, 2 = excellent, 3 = above average, 4 = average, 5 = below average.';
+COMMENT ON COLUMN dimvendor.preferredvendorstatus IS 'true if the company prefers it over other vendors of the same product.';
+COMMENT ON COLUMN dimvendor.activeflag IS 'true while the company buys from it.';
+COMMENT ON TABLE factworkorder IS 'Work orders to make a product, one row each. No work order starts after 27 September 2026, so October 2026 has only the last ones to end: do not compare it with other months.';
+COMMENT ON COLUMN factworkorder.workorderkey IS 'WorkOrderID in the operational database.';
+COMMENT ON COLUMN factworkorder.enddatekey IS 'Day the work order ended.';
+COMMENT ON COLUMN factworkorder.orderquantity IS 'Units to make.';
+COMMENT ON COLUMN factworkorder.scrappedquantity IS 'Units that failed inspection and were scrapped.';
+COMMENT ON COLUMN factworkorder.scrapreason IS 'Why units were scrapped; empty when none were.';
+COMMENT ON COLUMN factworkorder.hasrecordedsteps IS 'true if the operational database records the production steps of the work order, with their planned and actual dates.';
+COMMENT ON COLUMN factworkorder.startdate IS 'Day the work started.';
+COMMENT ON COLUMN factworkorder.duedate IS 'Day it had to end.';
+COMMENT ON COLUMN factworkorder.enddate IS 'Day it ended; empty while it is open.';
+COMMENT ON TABLE factpurchaseorder IS 'Purchases from vendors, one row per order line. Amounts are in US dollars, without tax and shipping. It does not record the day a delivery arrived.';
+COMMENT ON COLUMN factpurchaseorder.purchaseorderkey IS 'PurchaseOrderID in the operational database. An order has one row per product.';
+COMMENT ON COLUMN factpurchaseorder.purchaseorderlinekey IS 'PurchaseOrderDetailID in the operational database.';
+COMMENT ON COLUMN factpurchaseorder.unitprice IS 'Price of one unit.';
+COMMENT ON COLUMN factpurchaseorder.purchaseamount IS 'unitprice * orderquantity.';
+COMMENT ON COLUMN factpurchaseorder.receivedquantity IS 'Units received.';
+COMMENT ON COLUMN factpurchaseorder.rejectedquantity IS 'Units received that failed inspection.';
+COMMENT ON COLUMN factpurchaseorder.orderdate IS 'Day of the order.';
+COMMENT ON COLUMN factpurchaseorder.duedate IS 'Day the delivery was expected.';
+COMMENT ON TABLE factproductinventory IS 'Units of each product in stock on the day the warehouse was loaded, in all locations together. There is no earlier stock. A product without a row has no stock record, so its stock is unknown.';
+COMMENT ON COLUMN factproductinventory.unitsinstock IS 'Units in stock.';
+COMMENT ON COLUMN factproductinventory.stockvalue IS 'unitsinstock * the current standard cost, in US dollars. It is 0 for the parts without a standard cost, which are all the bought ones and some of the made ones: their value is unknown.';
+COMMENT ON COLUMN factproductinventory.date IS 'Day the warehouse was loaded.';
 
 -- Call centre and surveys
 

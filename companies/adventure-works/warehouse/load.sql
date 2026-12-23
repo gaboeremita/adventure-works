@@ -42,6 +42,10 @@
 -- order. Its orders are scaled so a day averages a fifth of the online orders
 -- per day over the last 90 days.
 --
+-- Work orders, purchase orders, vendors and stock come from the operational
+-- database. It keeps one quantity per product and location, without the day it
+-- was counted, so the stock is dated on the day of the load.
+--
 -- Survey responses keep Microsoft's customers. Each one names a product
 -- subcategory the customer bought online, picked from their order lines, and
 -- is dated one to fourteen days after that order.
@@ -743,6 +747,32 @@ JOIN dimproductsubcategory AS subcategory ON subcategory.productsubcategorykey =
 JOIN dimproductcategory AS category ON category.productcategorykey = subcategory.productcategorykey
 ORDER BY survey.surveyresponsekey;
 
+-- Operations
+
+INSERT INTO dimvendor
+SELECT businessentityid, name, creditrating, preferredvendorstatus, activeflag FROM source_purchasing.vendor;
+
+INSERT INTO factworkorder
+SELECT
+    workorderid, productid, pg_temp.datekey(enddate), orderqty, scrappedqty, reason.name,
+    workorderid IN (SELECT workorderid FROM source_production.workorderrouting),
+    startdate, duedate, enddate
+FROM source_production.workorder
+LEFT JOIN source_production.scrapreason AS reason USING (scrapreasonid);
+
+INSERT INTO factpurchaseorder
+SELECT
+    purchaseorderid, purchaseorderdetailid, header.vendorid, line.productid, pg_temp.datekey(header.orderdate),
+    line.orderqty, line.unitprice, line.orderqty * line.unitprice, line.receivedqty, line.rejectedqty,
+    header.orderdate, line.duedate
+FROM source_purchasing.purchaseorderdetail AS line
+JOIN source_purchasing.purchaseorderheader AS header USING (purchaseorderid);
+
+INSERT INTO factproductinventory
+SELECT productkey, pg_temp.datekey(current_date), stock.units, stock.units * standardcost, current_date
+FROM (SELECT productid AS productkey, sum(quantity) AS units FROM source_production.productinventory GROUP BY productid) AS stock
+JOIN dimproduct USING (productkey);
+
 -- Clean up
 
 DROP SCHEMA staging CASCADE;
@@ -750,3 +780,5 @@ DROP SCHEMA source_person, source_humanresources, source_production, source_purc
 DROP SERVER operational CASCADE;
 DROP EXTENSION postgres_fdw;
 DROP DOMAIN public."OrderNumber", public."AccountNumber", public."Flag", public."NameStyle", public."Name", public."Phone";
+
+ANALYZE;

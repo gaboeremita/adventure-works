@@ -104,6 +104,25 @@ CREATE TABLE fact_stock (
     PRIMARY KEY (counted_on, product_key)
 );
 
+CREATE TABLE dim_supplier (
+    supplier_key integer PRIMARY KEY,
+    name text NOT NULL,
+    country text NOT NULL,
+    makes text NOT NULL
+);
+
+CREATE TABLE fact_purchase (
+    purchase_order_id integer PRIMARY KEY,
+    supplier_key integer NOT NULL REFERENCES dim_supplier,
+    product_key integer NOT NULL REFERENCES dim_product,
+    ordered_on date NOT NULL,
+    expected_on date NOT NULL,
+    received_on date,
+    units integer NOT NULL,
+    cost_gbp numeric(14, 2) NOT NULL,
+    note text
+);
+
 CREATE TABLE fact_exchange_rate (
     month date NOT NULL REFERENCES dim_date,
     currency char(3) NOT NULL,

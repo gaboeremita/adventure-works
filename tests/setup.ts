@@ -34,6 +34,17 @@ async function createCompanyDatabase(name: string): Promise<void> {
                 productid integer,
                 PRIMARY KEY (specialofferid, productid)
             );
+            CREATE TABLE fact_sales (date date NOT NULL, shop text NOT NULL, amount numeric NOT NULL);
+            CREATE INDEX ON fact_sales (date);
+            INSERT INTO fact_sales VALUES
+                ('2026-01-10', 'North', 10), ('2026-02-05', 'North', 30), ('2026-03-20', 'South', 25);
+            CREATE TABLE fact_jobs (finished_on date, due_on date NOT NULL);
+            INSERT INTO fact_jobs VALUES ('2026-01-10', '2026-01-12'), ('2026-02-05', '2026-02-01'), (NULL, '2026-03-01');
+            CREATE TABLE fact_stock (date date NOT NULL, shop text NOT NULL, units integer NOT NULL);
+            INSERT INTO fact_stock VALUES
+                ('2026-01-31', 'North', 5), ('2026-01-31', 'South', 7),
+                ('2026-03-31', 'North', 4), ('2026-03-31', 'South', 6),
+                ('2026-04-30', 'North', 3), ('2026-04-30', 'South', 1);
         `);
     } finally {
         await company.end();

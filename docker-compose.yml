@@ -34,6 +34,7 @@ services:
       DB_MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
       DB_MCP_TEST_DATABASE: ${DB_MCP_TEST_DATABASE:-mcp_test}
       APP_KEY: ${APP_KEY}
+      QUERY_RESULT_SIZE: ${QUERY_RESULT_SIZE:-8}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:

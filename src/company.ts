@@ -1,5 +1,6 @@
 import type { CompanyDatabase } from './database/company-databases.ts';
 import { setting } from './database/connection.ts';
+import type { Dataset } from './mcp/measures.ts';
 
 export type Privilege = 'select' | 'insert' | 'update' | 'delete';
 
@@ -30,6 +31,8 @@ export interface Company {
     roles: Record<string, Rule[]>;
     /** Tables, as schema.table, that only the Administrator role can reach. */
     restrictedTables: string[];
+    /** The measures assistants can ask for by name, by dataset. */
+    datasets: Record<string, Dataset>;
 }
 
 /**

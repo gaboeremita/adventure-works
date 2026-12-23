@@ -61,12 +61,13 @@ FROM source.costs;
 INSERT INTO fact_sales
 SELECT line.id, order_id, ordered_on, market_id, channel, line.product_id, coalesce('R' || retailer_id, 'C' || customer_id), employee_id,
     line.units, orders.currency, line.units * unit_price, line.units * unit_price - net_amount, net_amount,
-    net_amount * coalesce(gbp_per_unit, 1), line.units * unit_cost_gbp, returned_on, coalesce(refund, 0) * coalesce(gbp_per_unit, 1)
+    net_amount * coalesce(rate.gbp_per_unit, 1), line.units * unit_cost_gbp, returned_on, coalesce(refund, 0) * coalesce(return_rate.gbp_per_unit, 1)
 FROM source.order_lines AS line
 JOIN source.orders ON orders.id = order_id
 JOIN cost_period ON cost_period.product_id = line.product_id AND ordered_on >= valid_from AND ordered_on < valid_to
 LEFT JOIN fact_exchange_rate AS rate ON rate.currency = orders.currency AND rate.month = date_trunc('month', ordered_on)
-LEFT JOIN source.returns ON order_line_id = line.id;
+LEFT JOIN source.returns ON order_line_id = line.id
+LEFT JOIN fact_exchange_rate AS return_rate ON return_rate.currency = orders.currency AND return_rate.month = date_trunc('month', returned_on);
 
 COPY fact_sales_budget (month, market_key, channel, product_key, currency, units, sales_amount, cost_amount)
 FROM '/warehouse-data/sales_plan.csv' CSV HEADER;
@@ -115,6 +116,12 @@ LEFT JOIN (SELECT product_id, date_trunc('month', received_on) AS month, sum(uni
     ON received.product_id = count.product_id AND received.month = date_trunc('month', counted_on)
 LEFT JOIN (SELECT product_key, date_trunc('month', date) AS month, sum(units) AS units FROM fact_sales GROUP BY 1, 2) AS sold
     ON sold.product_key = count.product_id AND sold.month = date_trunc('month', counted_on);
+
+INSERT INTO dim_supplier SELECT id, name, country, makes FROM source.suppliers;
+
+INSERT INTO fact_purchase
+SELECT id, supplier_id, product_id, ordered_on, expected_on, received_on, units, units * unit_cost_gbp, note
+FROM source.purchase_orders;
 
 DROP SCHEMA source CASCADE;
 ANALYZE;

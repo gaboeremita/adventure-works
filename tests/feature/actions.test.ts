@@ -4,9 +4,7 @@ import type { ActionSummary } from '../../src/actions/actions-repository.ts';
 import { createClientsRepository } from '../../src/clients/clients-repository.ts';
 import { createClientsService } from '../../src/clients/clients-service.ts';
 import { createPool, setting } from '../../src/database/connection.ts';
-import { createDatabaseRoles } from '../../src/database/database-roles.ts';
-import { applyRoleGrants } from '../../src/roles/role-grants.ts';
-import { startTestApp } from '../support/test-app.ts';
+import { createRole, startTestApp } from '../support/test-app.ts';
 
 await test('actions', async (t) => {
     const app = await startTestApp();
@@ -21,27 +19,14 @@ await test('actions', async (t) => {
     const clientToken = (await clients.register('VERA')).token;
     const otherClientToken = (await clients.register('Another app')).token;
 
-    const databaseRoles = createDatabaseRoles();
-    const databaseRole = databaseRoles.newName('role');
-    await databaseRoles.create(app.pool, databaseRole);
-    const role = await app.pool.query<{ id: string }>(
-        `INSERT INTO roles (name, database_role) VALUES ('Test marketing', $1) RETURNING id`,
-        [databaseRole],
+    const roleId = await createRole(
+        app.pool,
+        'Test marketing',
+        'operational',
+        'sales',
+        ['specialoffer', 'specialofferproduct'],
+        ['select', 'insert', 'update', 'delete'],
     );
-    const roleId = role.rows[0]!.id;
-    await app.pool.query(
-        `WITH created AS (
-             INSERT INTO database_permissions (database, schema_name, table_name, privilege)
-             SELECT 'operational', 'sales', table_name, privilege::table_privilege
-             FROM unnest(ARRAY['specialoffer', 'specialofferproduct']) AS table_name,
-                  unnest(ARRAY['select', 'insert', 'update', 'delete']) AS privilege
-             RETURNING id
-         )
-         INSERT INTO database_permission_role (role_id, database_permission_id)
-         SELECT $1, id FROM created`,
-        [roleId],
-    );
-    await applyRoleGrants(app.pool, { database: 'operational', roleId });
 
     async function createAssistant(): Promise<{ id: string; token: string }> {
         const created = await app.request(

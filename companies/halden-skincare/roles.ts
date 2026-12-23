@@ -33,7 +33,13 @@ export const roles: Record<string, Rule[]> = {
         {
             database: 'warehouse',
             schema: 'public',
-            tables: ['fact_stock', 'dim_product', 'dim_date'],
+            tables: [
+                'fact_stock',
+                'fact_purchase',
+                'dim_supplier',
+                'dim_product',
+                'dim_date',
+            ],
             privileges: read,
         },
     ],

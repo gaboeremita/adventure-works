@@ -11,13 +11,14 @@ Mock companies for AI assistants to work with. One Node app serves a company's d
 
 `src` is the server. It knows nothing about any company. Each folder in `companies` is one company:
 
-| Path         | What it holds                                                                                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `company.ts` | What the server needs from the company, as the `Company` interface of `src/company.ts` describes: its name, its introduction for assistants, its starting roles and its restricted tables |
-| `setup`      | A Docker image that creates the operational database and describes its tables                                                                                                             |
-| `warehouse`  | `schema.sql`, `load.sql` and `comments.sql`, which build the data warehouse from the operational database                                                                                 |
-| `knowledge`  | The company's documents, in Markdown                                                                                                                                                      |
-| `branding`   | Its logos, and the script that draws them                                                                                                                                                 |
+| Path          | What it holds                                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `company.ts`  | What the server needs from the company, as the `Company` interface of `src/company.ts` describes: its name, its introduction for assistants, its starting roles, its restricted tables and its measures |
+| `measures.ts` | The figures assistants can ask for by name, as [Measures](#measures) explains                                                                                                                           |
+| `setup`       | A Docker image that creates the operational database and describes its tables                                                                                                                           |
+| `warehouse`   | `schema.sql`, `load.sql` and `comments.sql`, which build the data warehouse from the operational database                                                                                               |
+| `knowledge`   | The company's documents, in Markdown                                                                                                                                                                    |
+| `branding`    | Its logos, and the script that draws them                                                                                                                                                               |
 
 `COMPANY` names the folder an instance runs. To add a company, add its folder and its environment file. The server stays as it is.
 
@@ -140,9 +141,38 @@ Client applications manage their assistants through the routes under `/admin`. E
 | `POST /admin/assistants/:id/actions/:actionId/approve` | Approves a change and runs it, with the `{"version": "..."}` that was read. Answers 409 when the change has another version by now                                                           |
 | `POST /admin/assistants/:id/actions/:actionId/deny`    | Denies a change, with the `{"version": "..."}` that was read                                                                                                                                 |
 
+## Table descriptions
+
+`describe_schema` describes a table from the comments in `comments.sql` and from the data itself: its columns and keys, how many rows it has, the first and last day of each date column, and its indexes. The rows and days are read when an assistant asks. If reading them takes more than 2 seconds, the description gives PostgreSQL's estimate of the rows, and no days. For a whole area, each table has the approximate number of rows from PostgreSQL's statistics.
+
+## Measures
+
+A company's figures are defined once, in its `measures.ts`, from its own documents. `describe_measures` lists them, and `query_measures` calculates them for the period, splits and filters an assistant chooses, such as net sales by month and channel. For anything else there is `run_query`.
+
+A **dataset** is a set of rows of the warehouse, such as sales, sales quotas or the finance accounts. It has:
+
+- `from` and `date`: the rows, and the date they count on. Rows without that date, such as open orders in a dataset of finished ones, are left out.
+- `isBalance`: true when each row is an amount on a day, such as the stock counted on it. Only the last day counted in the period is used, or in each month, quarter or year of the split, and the result says so. Every row of a count needs the same day.
+- `measures`: aggregates such as net sales. `addsUp` is false when adding the rows of a result gives a wrong total, as with percentages and numbers of customers. The result then says so.
+- `splits`: what the measures can be split and filtered by. A split with an `id`, such as customer, keeps those with the same name apart, and is filtered by that number. One with `isPeriod` is a period of the dataset's date, such as the month.
+- `joins`: the tables the splits need. Each one matches at most one row, so a join never repeats an amount.
+
+Datasets are asked for separately, so sales and targets are compared by asking for each one with the same splits.
+
+`src/mcp/measures.ts` writes the query and runs it as `run_query` does: with the assistant's own PostgreSQL role, the same limits and the same record. An assistant only sees the datasets and splits whose tables it can read. A filter on a value that no record has is refused. The result comes with the first and last day of the records counted, and with its SQL, which the assistant can extend.
+
+## Queries
+
+`run_query` runs one read-only statement as the assistant's own PostgreSQL role and records it in the `queries` table. It returns 200 rows unless the assistant asks for more with `rows`, and says how many rows there are.
+
+- The server reads at most `QUERY_RESULT_SIZE` megabytes (8) of a result, and then closes the connection, which ends the query. When the rows asked for don't fit in that, the query is refused. The error gives how many rows were read, the columns and the first rows, so the assistant can total the rows in the query. When they do fit, they are returned with a note that says how many rows there are at least.
+- A statement is stopped after 60 seconds. The error names the heaviest step of the plan PostgreSQL made for it.
+
+The server reads each result one row at a time and keeps only the rows it returns, so reading a large table takes little memory.
+
 ## Changes and approvals
 
-When an assistant connects, the server's instructions list the tables of each database that it can read. Assistants read the company databases with `describe_schema` and `run_query`, which returns 200 rows unless they ask for more with `rows`, and ask for changes to the operational database with `request_change`. A change runs only once the client approves it:
+When an assistant connects, the server's instructions list the tables of each database that it can read. Assistants read the company databases with `describe_schema`, `run_query` and the [measures](#measures), and ask for changes to the operational database with `request_change`. A change runs only once the client approves it:
 
 1. The server runs the statement as the assistant's own PostgreSQL role, records every row it affects before and after, and rolls it back. A statement that affects more rows than it shows, in a second part of itself or through a cascade, is refused.
 2. The change waits as `pending`. The tool's result names it in `_meta`, under `approval/actionId`, for the client to read and decide on.

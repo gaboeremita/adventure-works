@@ -5,7 +5,7 @@ BEGIN
     EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), $guide$
 Data warehouse of Halden Skincare, a skin care company in London that sells online to individual customers and through retailers in the United Kingdom, Norway and Sweden.
 
-What it is for: history for analysis. Use it for totals, trends and comparisons: sales by month, market, channel, product, customer or seller; finance actuals against budget and forecast; stock over time. It is read-only and rebuilt from the operational database every night at 02:00 (UTC). For the records behind a figure, such as price changes, empty jobs, late deliveries or single expenses, use the operational database.
+What it is for: history for analysis. Use it for totals, trends and comparisons: sales by month, market, channel, product, customer or seller; finance actuals against budget and forecast; purchases; stock over time. It is read-only and rebuilt from the operational database every night at 02:00 (UTC). For the records behind a figure, such as price changes, empty jobs, late deliveries or single expenses, use the operational database.
 
 How it is laid out: a star schema in one area, public. Fact tables (fact_...) hold the numbers and dimension tables (dim_...) describe their ..._key columns.
 
@@ -21,6 +21,7 @@ Map of the tables:
 - Planned sales by product: fact_sales_budget, one row per month, market, channel and product.
 - Finance: fact_finance with dim_account, a tree of accounts. It also has units sold and employees, actual and budgeted.
 - Stock: fact_stock, one row per month and product.
+- Purchases: fact_purchase, one row per order to a manufacturer, with dim_supplier and dim_product.
 - Exchange rates: fact_exchange_rate.
 $guide$);
 END;
@@ -91,7 +92,7 @@ COMMENT ON COLUMN fact_sales.sales_amount IS 'Amount after the discount, before 
 COMMENT ON COLUMN fact_sales.sales_gbp IS 'sales_amount in pounds.';
 COMMENT ON COLUMN fact_sales.cost_gbp IS 'Cost of the units, in pounds.';
 COMMENT ON COLUMN fact_sales.returned_on IS 'Day it was returned, when it was.';
-COMMENT ON COLUMN fact_sales.refund_gbp IS 'Refund for the return in pounds, 0 without one.';
+COMMENT ON COLUMN fact_sales.refund_gbp IS 'Refund for the return in pounds, at the exchange rate of the month it was returned, 0 without one.';
 
 COMMENT ON TABLE fact_sales_budget IS 'Planned sales. The prices and costs are the ones known on 1 January of the year.';
 COMMENT ON COLUMN fact_sales_budget.month IS 'First day of the month.';
@@ -118,6 +119,23 @@ COMMENT ON COLUMN fact_stock.units IS 'Units in the warehouse.';
 COMMENT ON COLUMN fact_stock.value_gbp IS 'Their cost, in pounds.';
 COMMENT ON COLUMN fact_stock.units_received IS 'Units received from manufacturers in the month.';
 COMMENT ON COLUMN fact_stock.units_sold IS 'Units sold in the month.';
+
+COMMENT ON TABLE dim_supplier IS 'Manufacturers that make the products.';
+COMMENT ON COLUMN dim_supplier.supplier_key IS 'Manufacturer.';
+COMMENT ON COLUMN dim_supplier.name IS 'Name.';
+COMMENT ON COLUMN dim_supplier.country IS 'Country.';
+COMMENT ON COLUMN dim_supplier.makes IS 'What it makes for the company.';
+
+COMMENT ON TABLE fact_purchase IS 'Orders to manufacturers, one row per order, each for one product.';
+COMMENT ON COLUMN fact_purchase.purchase_order_id IS 'Order.';
+COMMENT ON COLUMN fact_purchase.supplier_key IS 'Manufacturer.';
+COMMENT ON COLUMN fact_purchase.product_key IS 'Product.';
+COMMENT ON COLUMN fact_purchase.ordered_on IS 'Day of the order.';
+COMMENT ON COLUMN fact_purchase.expected_on IS 'Day it had to arrive.';
+COMMENT ON COLUMN fact_purchase.received_on IS 'Day it arrived, when it has.';
+COMMENT ON COLUMN fact_purchase.units IS 'Units ordered.';
+COMMENT ON COLUMN fact_purchase.cost_gbp IS 'Cost of the units, in pounds.';
+COMMENT ON COLUMN fact_purchase.note IS 'What someone wrote about the order.';
 
 COMMENT ON TABLE fact_exchange_rate IS 'Average rate of each month, up to April 2026.';
 COMMENT ON COLUMN fact_exchange_rate.month IS 'First day of the month.';
