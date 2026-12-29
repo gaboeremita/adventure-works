@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import {
+    ConflictError,
     NotFoundError,
     UnauthorizedError,
     ValidationError,
@@ -25,6 +26,11 @@ export const handleErrors: ErrorRequestHandler = (
 
     if (error instanceof NotFoundError) {
         response.status(404).json({ message: error.message });
+        return;
+    }
+
+    if (error instanceof ConflictError) {
+        response.status(409).json({ message: error.message });
         return;
     }
 

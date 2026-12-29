@@ -11,6 +11,11 @@ export class UnauthorizedError extends Error {}
 export class NotFoundError extends Error {}
 
 /**
+ * The request was made on a state that has changed since.
+ */
+export class ConflictError extends Error {}
+
+/**
  * The request body does not match what the endpoint expects.
  */
 export class ValidationError extends Error {
@@ -37,4 +42,21 @@ export function validate<Schema extends z.ZodType>(
     }
 
     return result.data;
+}
+
+/**
+ * Reads an id from a route, reporting one that is not valid as not found.
+ */
+export function idOrNotFound(
+    schema: z.ZodType<string>,
+    value: unknown,
+    message: string,
+): string {
+    const id = schema.safeParse(value);
+
+    if (!id.success) {
+        throw new NotFoundError(message);
+    }
+
+    return id.data;
 }

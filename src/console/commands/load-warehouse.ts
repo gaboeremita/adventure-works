@@ -1,18 +1,23 @@
 import { readFile } from 'node:fs/promises';
+import { companyDirectory } from '../../company.ts';
 import { connect, createPool, setting } from '../../database/connection.ts';
 import { applyRoleGrants } from '../../roles/role-grants.ts';
-
-const sqlDirectory = new URL('../../warehouse/', import.meta.url);
 
 async function runFile(
     client: { query(sql: string): Promise<unknown> },
     name: string,
 ): Promise<void> {
-    await client.query(await readFile(new URL(name, sqlDirectory), 'utf8'));
+    await client.query(
+        await readFile(
+            new URL(`warehouse/${name}`, companyDirectory()),
+            'utf8',
+        ),
+    );
 }
 
 /**
- * Rebuilds the warehouse from the operational database as it is now.
+ * Rebuilds the warehouse from the operational database as it is now, with the
+ * company's schema.sql, load.sql and comments.sql.
  *
  * The new warehouse is built in a separate database and renamed into place once
  * it is complete, so queries keep reading the previous warehouse until then. If

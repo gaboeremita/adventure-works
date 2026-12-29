@@ -1,36 +1,9 @@
-import type { CompanyDatabase } from '../company-databases.ts';
+import { loadCompany } from '../../company.ts';
 import { withTransaction } from '../connection.ts';
 import { createDatabaseRoles } from '../database-roles.ts';
 import { applyRoleGrants } from '../../roles/role-grants.ts';
 import { appPermissions } from './app-permissions-seeder.ts';
 import { Seeder } from './seeder.ts';
-
-type Privilege = 'select' | 'insert' | 'update' | 'delete';
-
-/**
- * Which permissions a rule gives: the privileges on the named tables of a
- * schema, on every table of a schema when no tables are named, or on every
- * table of the database when no schema is named.
- */
-interface Rule {
-    database: CompanyDatabase;
-    schema?: string;
-    tables?: string[];
-    privileges: Privilege[];
-}
-
-const read: Privilege[] = ['select'];
-const write: Privilege[] = ['select', 'insert', 'update', 'delete'];
-
-/**
- * Tables only the Administrator role can reach: password hashes and card
- * numbers.
- */
-const restrictedTables = [
-    'person.password',
-    'sales.creditcard',
-    'sales.personcreditcard',
-];
 
 /**
  * The app permissions of each role. The Administrator and Executive assistant
@@ -45,163 +18,7 @@ const roleAppPermissions: Record<string, string[]> = {
 };
 
 /**
- * The database permissions of each role.
- */
-const roles: Record<string, Rule[]> = {
-    Administrator: [
-        { database: 'operational', privileges: write },
-        { database: 'warehouse', privileges: read },
-    ],
-    Analyst: [{ database: 'warehouse', privileges: read }],
-    'Executive assistant': [
-        { database: 'operational', privileges: read },
-        { database: 'warehouse', privileges: read },
-    ],
-    'Human resources': [
-        {
-            database: 'operational',
-            schema: 'humanresources',
-            privileges: write,
-        },
-        { database: 'operational', schema: 'person', privileges: write },
-        {
-            database: 'warehouse',
-            schema: 'public',
-            tables: ['dimemployee', 'dimdepartmentgroup'],
-            privileges: read,
-        },
-    ],
-    Finance: [
-        {
-            database: 'warehouse',
-            schema: 'public',
-            tables: [
-                'factfinance',
-                'dimaccount',
-                'dimorganization',
-                'dimdepartmentgroup',
-                'dimscenario',
-                'factcurrencyrate',
-                'dimcurrency',
-                'dimdate',
-            ],
-            privileges: read,
-        },
-        {
-            database: 'operational',
-            schema: 'sales',
-            tables: [
-                'salesorderheader',
-                'salesorderdetail',
-                'currencyrate',
-                'currency',
-                'countryregioncurrency',
-            ],
-            privileges: read,
-        },
-    ],
-    Operations: [
-        { database: 'operational', schema: 'production', privileges: write },
-        { database: 'operational', schema: 'purchasing', privileges: read },
-    ],
-    Purchasing: [
-        { database: 'operational', schema: 'purchasing', privileges: write },
-        {
-            database: 'operational',
-            schema: 'production',
-            tables: ['product', 'unitmeasure'],
-            privileges: read,
-        },
-    ],
-    Sales: [
-        { database: 'operational', schema: 'sales', privileges: read },
-        { database: 'operational', schema: 'person', privileges: read },
-        {
-            database: 'operational',
-            schema: 'sales',
-            tables: ['salesorderheader', 'salesorderdetail', 'customer'],
-            privileges: ['insert', 'update'],
-        },
-        {
-            database: 'operational',
-            schema: 'person',
-            tables: ['emailaddress', 'personphone'],
-            privileges: ['insert', 'update'],
-        },
-        {
-            database: 'warehouse',
-            schema: 'public',
-            tables: [
-                'factinternetsales',
-                'factinternetsalesreason',
-                'factresellersales',
-                'factsalesquota',
-                'dimcustomer',
-                'dimreseller',
-                'dimsalesterritory',
-                'dimgeography',
-                'dimemployee',
-                'dimproduct',
-                'dimproductsubcategory',
-                'dimproductcategory',
-                'dimpromotion',
-                'dimsalesreason',
-                'dimcurrency',
-                'dimdate',
-            ],
-            privileges: read,
-        },
-    ],
-    'Customer service': [
-        {
-            database: 'operational',
-            schema: 'sales',
-            tables: ['customer', 'salesorderheader', 'salesorderdetail'],
-            privileges: read,
-        },
-        { database: 'operational', schema: 'person', privileges: read },
-        {
-            database: 'operational',
-            schema: 'person',
-            tables: ['emailaddress', 'personphone'],
-            privileges: ['insert', 'update'],
-        },
-        {
-            database: 'warehouse',
-            schema: 'public',
-            tables: ['factcallcenter', 'dimdate'],
-            privileges: read,
-        },
-    ],
-    Marketing: [
-        {
-            database: 'warehouse',
-            schema: 'public',
-            tables: [
-                'factsurveyresponse',
-                'factinternetsalesreason',
-                'dimpromotion',
-                'dimsalesreason',
-                'dimcustomer',
-                'dimgeography',
-                'dimproduct',
-                'dimproductsubcategory',
-                'dimproductcategory',
-                'dimdate',
-            ],
-            privileges: read,
-        },
-        {
-            database: 'operational',
-            schema: 'sales',
-            tables: ['specialoffer', 'specialofferproduct'],
-            privileges: ['select', 'insert', 'update'],
-        },
-    ],
-};
-
-/**
- * Adds the starting roles, each with its own database role, its database
+ * Adds the company's starting roles, each with its own database role, its database
  * permissions and its app permissions, then grants the database permissions in
  * the company databases. Needs DatabasePermissionsSeeder and
  * AppPermissionsSeeder to have run. Roles that already exist keep their
@@ -210,6 +27,7 @@ const roles: Record<string, Rule[]> = {
 export class RolesSeeder extends Seeder {
     async run(): Promise<void> {
         const databaseRoles = createDatabaseRoles();
+        const { roles, restrictedTables } = await loadCompany();
 
         await withTransaction(this.pool, async (connection) => {
             for (const [name, rules] of Object.entries(roles)) {

@@ -329,3 +329,48 @@ CREATE TABLE factsurveyresponse (
     englishproductsubcategoryname text NOT NULL,
     date timestamp NOT NULL
 );
+
+CREATE TABLE dimvendor (
+    vendorkey integer PRIMARY KEY,
+    vendorname text NOT NULL,
+    creditrating smallint NOT NULL,
+    preferredvendorstatus boolean NOT NULL,
+    activeflag boolean NOT NULL
+);
+
+CREATE TABLE factworkorder (
+    workorderkey integer PRIMARY KEY,
+    productkey integer NOT NULL REFERENCES dimproduct,
+    enddatekey integer REFERENCES dimdate,
+    orderquantity integer NOT NULL,
+    scrappedquantity integer NOT NULL,
+    scrapreason text,
+    hasrecordedsteps boolean NOT NULL,
+    startdate timestamp NOT NULL,
+    duedate timestamp NOT NULL,
+    enddate timestamp
+);
+
+CREATE TABLE factpurchaseorder (
+    purchaseorderkey integer NOT NULL,
+    purchaseorderlinekey integer PRIMARY KEY,
+    vendorkey integer NOT NULL REFERENCES dimvendor,
+    productkey integer NOT NULL REFERENCES dimproduct,
+    orderdatekey integer NOT NULL REFERENCES dimdate,
+    orderquantity integer NOT NULL,
+    unitprice numeric(19, 4) NOT NULL,
+    purchaseamount numeric(19, 4) NOT NULL,
+    receivedquantity numeric(8, 2) NOT NULL,
+    rejectedquantity numeric(8, 2) NOT NULL,
+    orderdate timestamp NOT NULL,
+    duedate timestamp NOT NULL
+);
+
+CREATE TABLE factproductinventory (
+    productkey integer NOT NULL REFERENCES dimproduct,
+    datekey integer NOT NULL REFERENCES dimdate,
+    unitsinstock integer NOT NULL,
+    stockvalue numeric(19, 4) NOT NULL,
+    date timestamp NOT NULL,
+    PRIMARY KEY (productkey, datekey)
+);

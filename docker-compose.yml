@@ -1,3 +1,5 @@
+name: ${COMPANY:-adventure-works}
+
 services:
   db:
     image: postgres:18
@@ -20,6 +22,7 @@ services:
     build: .
     command: npm run dev
     environment:
+      COMPANY: ${COMPANY:-adventure-works}
       PORT: 3000
       DATABASE_URL: postgres://${DB_USERNAME:-adventureworks}:${DB_PASSWORD:-adventureworks}@db:5432/${DB_DATABASE:-adventureworks}
       DB_HOST: db
@@ -29,17 +32,20 @@ services:
       DB_DATABASE: ${DB_DATABASE:-adventureworks}
       DB_WAREHOUSE_DATABASE: ${DB_WAREHOUSE_DATABASE:-adventureworksdw}
       DB_MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
+      DB_MCP_TEST_DATABASE: ${DB_MCP_TEST_DATABASE:-mcp_test}
       APP_KEY: ${APP_KEY}
+      QUERY_RESULT_SIZE: ${QUERY_RESULT_SIZE:-8}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
       - ./src:/app/src
+      - ./companies:/app/companies
     depends_on:
       db:
         condition: service_healthy
 
   setup:
-    build: ./setup
+    build: ./companies/${COMPANY:-adventure-works}/setup
     profiles: ["setup"]
     environment:
       PGHOST: db
@@ -47,8 +53,6 @@ services:
       PGPASSWORD: ${DB_PASSWORD:-adventureworks}
       PGDATABASE: ${DB_DATABASE:-adventureworks}
       WAREHOUSE_DATA_DIR: /warehouse-data
-      MCP_DATABASE: ${DB_MCP_DATABASE:-mcp}
-      MCP_TEST_DATABASE: ${DB_MCP_TEST_DATABASE:-mcp_test}
     volumes:
       - warehouse-data:/warehouse-data
     depends_on:

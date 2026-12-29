@@ -3,11 +3,7 @@ import type { AssistantsRepository } from '../assistants/assistants-repository.t
 import { withTransaction } from '../database/connection.ts';
 import type { DatabaseRoles } from '../database/database-roles.ts';
 import { NotFoundError, ValidationError } from '../errors.ts';
-import type {
-    Role,
-    RoleWithPermissions,
-    RolesRepository,
-} from './roles-repository.ts';
+import type { Role, RolesRepository } from './roles-repository.ts';
 
 export type RolesService = ReturnType<typeof createRolesService>;
 
@@ -26,7 +22,7 @@ export function createRolesService({
     databaseRoles: DatabaseRoles;
 }) {
     return {
-        async list(): Promise<RoleWithPermissions[]> {
+        async list(): Promise<Role[]> {
             return roles.all(pool);
         },
 

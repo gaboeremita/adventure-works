@@ -5,16 +5,6 @@ export interface Role {
     name: string;
 }
 
-export interface RoleWithPermissions extends Role {
-    databasePermissions: {
-        database: string;
-        schemaName: string;
-        tableName: string;
-        privilege: string;
-    }[];
-    appPermissions: { name: string; description: string }[];
-}
-
 export type RolesRepository = ReturnType<typeof createRolesRepository>;
 
 /**
@@ -25,25 +15,11 @@ export type RolesRepository = ReturnType<typeof createRolesRepository>;
 export function createRolesRepository() {
     return {
         /**
-         * Every role with its database and app permissions, by name.
+         * Every role, by name.
          */
-        async all(database: Queryable): Promise<RoleWithPermissions[]> {
-            const result = await database.query<RoleWithPermissions>(
-                `SELECT role.id, role.name,
-                        COALESCE((SELECT json_agg(json_build_object(
-                                     'database', permission.database, 'schemaName', permission.schema_name,
-                                     'tableName', permission.table_name, 'privilege', permission.privilege)
-                                   ORDER BY permission.database, permission.schema_name, permission.table_name, permission.privilege)
-                                  FROM database_permission_role AS link
-                                  JOIN database_permissions AS permission ON permission.id = link.database_permission_id
-                                  WHERE link.role_id = role.id), '[]') AS "databasePermissions",
-                        COALESCE((SELECT json_agg(json_build_object('name', permission.name, 'description', permission.description)
-                                   ORDER BY permission.name)
-                                  FROM app_permission_role AS link
-                                  JOIN app_permissions AS permission ON permission.id = link.app_permission_id
-                                  WHERE link.role_id = role.id), '[]') AS "appPermissions"
-                 FROM roles AS role
-                 ORDER BY role.name`,
+        async all(database: Queryable): Promise<Role[]> {
+            const result = await database.query<Role>(
+                'SELECT id, name FROM roles ORDER BY name',
             );
 
             return result.rows;

@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { NotFoundError, validate } from '../errors.ts';
+import { idOrNotFound, validate } from '../errors.ts';
 import {
     assistantIdSchema,
     createAssistantSchema,
@@ -26,13 +26,14 @@ export function createAssistantsHandlers(assistants: AssistantsService) {
     };
 
     const revokeAssistant: RequestHandler = async (request, response) => {
-        const id = assistantIdSchema.safeParse(request.params.id);
-
-        if (!id.success) {
-            throw new NotFoundError('Assistant not found');
-        }
-
-        await assistants.revoke(response.locals.client.id, id.data);
+        await assistants.revoke(
+            response.locals.client.id,
+            idOrNotFound(
+                assistantIdSchema,
+                request.params.id,
+                'Assistant not found',
+            ),
+        );
 
         response.status(204).end();
     };
